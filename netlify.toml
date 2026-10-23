@@ -1,0 +1,16 @@
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
+
+# Set these in Netlify: Site configuration > Environment variables
+#   DATABASE_URL        - required. PostgreSQL connection string (Neon, Supabase, ...)
+#   DASHBOARD_PASSWORD  - required. 12+ characters. Locks /dashboard and /api/*
+#   DASHBOARD_USER      - optional. Defaults to "admin"
+#   OPENAI_API_KEY      - optional. Upgrades the AI Co-Pilot to a full LLM
+#   OPENAI_MODEL        - optional. Defaults to gpt-4o-mini

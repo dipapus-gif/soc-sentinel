@@ -1,0 +1,89 @@
+import { db } from "@/db";
+import { scans } from "@/db/schema";
+import { desc, eq } from "drizzle-orm";
+import { checkDns, checkWebSecurity, computeRiskScore, scanPorts } from "@/lib/scanner";
+import { assertPublicHost } from "@/lib/netguard";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+export const maxDuration = 26;
+
+export async function GET() {
+  const rows = await db.select().from(scans).orderBy(desc(scans.createdAt)).limit(50);
+  return Response.json({ scans: rows });
+}
+
+function normalizeHost(input: string): { hostname: string; url: string } {
+  const trimmed = input.trim();
+  try {
+    const url = new URL(trimmed.startsWith("http") ? trimmed : `https://${trimmed}`);
+    return { hostname: url.hostname, url: url.toString() };
+  } catch {
+    return { hostname: trimmed, url: `https://${trimmed}` };
+  }
+}
+
+export async function POST(req: Request) {
+  const body = await req.json().catch(() => ({}));
+  const target = typeof body.target === "string" ? body.target.trim().slice(0, 253) : "";
+  const scanType = body.scanType === "network" || body.scanType === "web" ? body.scanType : "full";
+  const authorizedBy = typeof body.authorizedBy === "string" && body.authorizedBy.trim() ? body.authorizedBy.trim() : "";
+
+  if (!target) return Response.json({ error: "Target is required" }, { status: 400 });
+  if (!body.authorized) {
+    return Response.json(
+      { error: "You must confirm you are authorized to scan this target." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    await assertPublicHost(normalizeHost(target).hostname);
+  } catch (err) {
+    return Response.json({ error: err instanceof Error ? err.message : "Target not allowed." }, { status: 400 });
+  }
+
+  const [scan] = await db
+    .insert(scans)
+    .values({ target, scanType, status: "running", authorizedBy: authorizedBy || "confirmed" })
+    .returning();
+
+  try {
+    const { hostname } = normalizeHost(target);
+
+    const [ports, web, dnsInfo] = await Promise.all([
+      scanType !== "web" ? scanPorts(hostname) : Promise.resolve([]),
+      scanType !== "network" ? checkWebSecurity(target) : Promise.resolve(null),
+      scanType !== "network" ? checkDns(hostname) : Promise.resolve(null),
+    ]);
+
+    const risk = computeRiskScore({ ports, web, dnsInfo });
+
+    const results = { ports, web, dnsInfo, hostname };
+
+    const [updated] = await db
+      .update(scans)
+      .set({
+        status: "completed",
+        riskScore: risk.score,
+        summary: risk.findings.join(" | "),
+        results,
+        completedAt: new Date(),
+      })
+      .where(eq(scans.id, scan.id))
+      .returning();
+
+    return Response.json({ scan: updated, risk });
+  } catch (err) {
+    const [updated] = await db
+      .update(scans)
+      .set({
+        status: "failed",
+        summary: err instanceof Error ? err.message : "Scan failed",
+        completedAt: new Date(),
+      })
+      .where(eq(scans.id, scan.id))
+      .returning();
+    return Response.json({ scan: updated }, { status: 200 });
+  }
+}
