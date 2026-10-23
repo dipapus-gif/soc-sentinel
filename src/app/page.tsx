@@ -248,7 +248,7 @@ export default function HomePage() {
           <Lock className="mx-auto h-9 w-9 text-emerald-400" />
           <h2 className="mt-4 text-2xl font-bold text-white sm:text-3xl">Built for authorized, responsible security testing</h2>
           <p className="mx-auto mt-4 max-w-2xl text-slate-400">
-            SOC Sentinel's scanning and pentest tooling perform safe, non-destructive checks (port
+            SOC Sentinel&apos;s scanning and pentest tooling perform safe, non-destructive checks (port
             reachability, HTTP security headers, TLS, DNS hygiene) and provide OWASP-aligned testing
             methodology for your own assets or engagements where you hold explicit written authorization.
             We never auto-launch exploits or attacks against third parties.
