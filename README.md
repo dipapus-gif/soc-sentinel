@@ -17,7 +17,7 @@
 4. **Netlify.** Add new site, Import an existing project, choose the repository. Before deploying, add environment variables:
    - `DATABASE_URL` = your Neon string
    - `DASHBOARD_PASSWORD` = 12+ characters
-   - `DASHBOARD_USER` = admin (or your choice)
+   - `DASHBOARD_USER` = dipapus (or your choice)
 5. **Deploy**, then open the site. `/dashboard` should ask for the username and password.
 
 ## Know before going public
