@@ -1,0 +1,13 @@
+# Dependencies and build output
+node_modules
+.next
+out
+next-env.d.ts
+*.tsbuildinfo
+
+# Secrets
+.env
+.env*.local
+
+# Local Netlify folder
+.netlify
