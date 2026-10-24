@@ -1,6 +1,9 @@
 import { db } from "@/db";
 import { siemIntegrations } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { getSessionUser, unauthorized } from "@/lib/auth";
+import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
+import { decryptSecret, maskSecret } from "@/lib/secrets";
 import { assertPublicHost } from "@/lib/netguard";
 
 export const dynamic = "force-dynamic";
@@ -9,11 +12,19 @@ export const runtime = "nodejs";
 type Params = { params: Promise<{ id: string }> };
 
 export async function POST(_req: Request, { params }: Params) {
+  const user = await getSessionUser();
+  if (!user) return unauthorized();
+  const limit = await rateLimit(`siem-test:${user.id}`, 30, 60 * 60);
+  if (!limit.ok) return tooManyRequests(limit, "connection tests");
   const { id } = await params;
   const integrationId = Number(id);
-  const [integration] = await db.select().from(siemIntegrations).where(eq(siemIntegrations.id, integrationId));
+  const [integration] = await db
+    .select()
+    .from(siemIntegrations)
+    .where(and(eq(siemIntegrations.id, integrationId), eq(siemIntegrations.userId, user.id)));
   if (!integration) return Response.json({ error: "Not found" }, { status: 404 });
 
+  const token = decryptSecret(integration.apiKey);
   let status: "connected" | "error" = "error";
   let message = "";
 
@@ -30,7 +41,7 @@ export async function POST(_req: Request, { params }: Params) {
         method: "GET",
         redirect: "manual",
         signal: controller.signal,
-        headers: integration.apiKey ? { Authorization: `Bearer ${integration.apiKey}` } : undefined,
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
       clearTimeout(timeout);
       // Any HTTP response (even auth errors) means the endpoint is reachable.
@@ -45,8 +56,8 @@ export async function POST(_req: Request, { params }: Params) {
   const [updated] = await db
     .update(siemIntegrations)
     .set({ status, lastSyncAt: new Date() })
-    .where(eq(siemIntegrations.id, integrationId))
+    .where(and(eq(siemIntegrations.id, integrationId), eq(siemIntegrations.userId, user.id)))
     .returning();
 
-  return Response.json({ integration: { ...updated, apiKey: "" }, message });
+  return Response.json({ integration: { ...updated, apiKey: maskSecret(updated.apiKey) }, message });
 }

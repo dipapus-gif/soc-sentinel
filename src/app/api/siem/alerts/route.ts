@@ -1,11 +1,20 @@
 import { db } from "@/db";
 import { siemAlerts, siemIntegrations } from "@/db/schema";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
+import { getSessionUser, unauthorized } from "@/lib/auth";
+import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const rows = await db.select().from(siemAlerts).orderBy(desc(siemAlerts.receivedAt)).limit(100);
+  const user = await getSessionUser();
+  if (!user) return unauthorized();
+  const rows = await db
+    .select()
+    .from(siemAlerts)
+    .where(eq(siemAlerts.userId, user.id))
+    .orderBy(desc(siemAlerts.receivedAt))
+    .limit(100);
   return Response.json({ alerts: rows });
 }
 
@@ -28,13 +37,29 @@ function randomIp() {
 }
 
 export async function POST(req: Request) {
+  const user = await getSessionUser();
+  if (!user) return unauthorized();
+  const limit = await rateLimit(`siem-alerts:${user.id}`, 40, 60 * 60);
+  if (!limit.ok) return tooManyRequests(limit, "requests");
+
   const body = await req.json().catch(() => ({}));
-  const integrationId = body.integrationId ? Number(body.integrationId) : null;
+  let integrationId = body.integrationId ? Number(body.integrationId) : null;
   const count = Math.min(Number(body.count) || 4, 15);
+
+  // Only attach alerts to an integration that belongs to this user.
+  if (integrationId !== null) {
+    const [owned] = await db
+      .select({ id: siemIntegrations.id })
+      .from(siemIntegrations)
+      .where(and(eq(siemIntegrations.id, integrationId), eq(siemIntegrations.userId, user.id)));
+    if (!owned) return Response.json({ error: "Integration not found" }, { status: 404 });
+    integrationId = owned.id;
+  }
 
   const rows = Array.from({ length: count }).map(() => {
     const rule = RULE_LIBRARY[Math.floor(Math.random() * RULE_LIBRARY.length)];
     return {
+      userId: user.id,
       integrationId,
       alertName: rule.alertName,
       severity: rule.severity,
@@ -49,7 +74,10 @@ export async function POST(req: Request) {
   const inserted = await db.insert(siemAlerts).values(rows).returning();
 
   if (integrationId) {
-    await db.update(siemIntegrations).set({ lastSyncAt: new Date() }).where(eq(siemIntegrations.id, integrationId));
+    await db
+      .update(siemIntegrations)
+      .set({ lastSyncAt: new Date() })
+      .where(and(eq(siemIntegrations.id, integrationId), eq(siemIntegrations.userId, user.id)));
   }
 
   return Response.json({ alerts: inserted }, { status: 201 });

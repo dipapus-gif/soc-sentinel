@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { db } from "@/db";
 import { incidents } from "@/db/schema";
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
+import { requireUser } from "@/lib/auth";
 import { SeverityBadge, StatusBadge } from "@/components/ui/Badge";
 import { relativeTime } from "@/lib/format";
 import { Plus } from "lucide-react";
@@ -9,7 +10,12 @@ import { Plus } from "lucide-react";
 export const dynamic = "force-dynamic";
 
 export default async function IncidentsPage() {
-  const rows = await db.select().from(incidents).orderBy(desc(incidents.createdAt));
+  const user = await requireUser();
+  const rows = await db
+    .select()
+    .from(incidents)
+    .where(eq(incidents.userId, user.id))
+    .orderBy(desc(incidents.createdAt));
 
   return (
     <div className="space-y-6">

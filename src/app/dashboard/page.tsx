@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { db } from "@/db";
 import { incidents, scans, siemAlerts, threatIntel } from "@/db/schema";
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
+import { requireUser } from "@/lib/auth";
 import { SeverityBadge, StatusBadge } from "@/components/ui/Badge";
 import { relativeTime } from "@/lib/format";
 import { SeverityPie, ActivityBar } from "@/components/dashboard/OverviewCharts";
@@ -10,11 +11,12 @@ import { AlertTriangle, Radar, ShieldAlert, Server, ArrowRight } from "lucide-re
 export const dynamic = "force-dynamic";
 
 export default async function DashboardOverview() {
+  const user = await requireUser();
   const [allIncidents, allScans, allThreats, allAlerts] = await Promise.all([
-    db.select().from(incidents).orderBy(desc(incidents.createdAt)),
-    db.select().from(scans).orderBy(desc(scans.createdAt)),
-    db.select().from(threatIntel).orderBy(desc(threatIntel.lastSeen)),
-    db.select().from(siemAlerts).orderBy(desc(siemAlerts.receivedAt)),
+    db.select().from(incidents).where(eq(incidents.userId, user.id)).orderBy(desc(incidents.createdAt)),
+    db.select().from(scans).where(eq(scans.userId, user.id)).orderBy(desc(scans.createdAt)),
+    db.select().from(threatIntel).where(eq(threatIntel.userId, user.id)).orderBy(desc(threatIntel.lastSeen)),
+    db.select().from(siemAlerts).where(eq(siemAlerts.userId, user.id)).orderBy(desc(siemAlerts.receivedAt)),
   ]);
 
   const openIncidents = allIncidents.filter((i) => i.status === "open" || i.status === "investigating");

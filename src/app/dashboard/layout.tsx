@@ -3,9 +3,14 @@ import Link from "next/link";
 import Sidebar from "@/components/dashboard/Sidebar";
 import MobileNav from "@/components/dashboard/MobileNav";
 import CopilotWidget from "@/components/dashboard/CopilotWidget";
-import { Bell, CircleUserRound } from "lucide-react";
+import UserMenu from "@/components/dashboard/UserMenu";
+import { requireUser } from "@/lib/auth";
+import { Bell } from "lucide-react";
 
-export default function DashboardLayout({ children }: { children: ReactNode }) {
+export const dynamic = "force-dynamic";
+
+export default async function DashboardLayout({ children }: { children: ReactNode }) {
+  const user = await requireUser();
   return (
     <div className="flex min-h-screen bg-[#060a14] text-slate-200">
       <Sidebar />
@@ -23,10 +28,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               Live demo environment
             </span>
             <Bell className="h-4.5 w-4.5 text-slate-400" />
-            <div className="flex items-center gap-2">
-              <CircleUserRound className="h-6 w-6 text-slate-400" />
-              <span className="hidden text-sm text-slate-300 sm:inline">SOC Analyst</span>
-            </div>
+            <UserMenu name={user.name} email={user.email} />
           </div>
         </header>
         <main className="flex-1 overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8">{children}</main>

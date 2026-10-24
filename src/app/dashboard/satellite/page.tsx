@@ -1,15 +1,17 @@
 import { db } from "@/db";
 import { scans, threatIntel } from "@/db/schema";
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
+import { requireUser } from "@/lib/auth";
 import SatelliteRadar from "@/components/dashboard/SatelliteRadar";
 import { Satellite } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 export default async function SatellitePage() {
+  const user = await requireUser();
   const [recentScans, recentThreats] = await Promise.all([
-    db.select().from(scans).orderBy(desc(scans.createdAt)).limit(20),
-    db.select().from(threatIntel).orderBy(desc(threatIntel.lastSeen)).limit(20),
+    db.select().from(scans).where(eq(scans.userId, user.id)).orderBy(desc(scans.createdAt)).limit(20),
+    db.select().from(threatIntel).where(eq(threatIntel.userId, user.id)).orderBy(desc(threatIntel.lastSeen)).limit(20),
   ]);
 
   return (

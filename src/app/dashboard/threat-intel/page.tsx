@@ -1,12 +1,19 @@
 import { db } from "@/db";
 import { threatIntel } from "@/db/schema";
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
+import { requireUser } from "@/lib/auth";
 import ThreatIntelFeed from "@/components/dashboard/ThreatIntelFeed";
 
 export const dynamic = "force-dynamic";
 
 export default async function ThreatIntelPage() {
-  const items = await db.select().from(threatIntel).orderBy(desc(threatIntel.lastSeen)).limit(200);
+  const user = await requireUser();
+  const items = await db
+    .select()
+    .from(threatIntel)
+    .where(eq(threatIntel.userId, user.id))
+    .orderBy(desc(threatIntel.lastSeen))
+    .limit(200);
 
   return (
     <div className="space-y-6">
