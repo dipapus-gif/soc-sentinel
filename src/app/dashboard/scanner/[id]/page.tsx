@@ -1,6 +1,7 @@
 import { db } from "@/db";
 import { scans } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { requireUser } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { StatusBadge } from "@/components/ui/Badge";
 import { formatDate } from "@/lib/format";
@@ -18,8 +19,12 @@ type ScanResults = {
 };
 
 export default async function ScanDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireUser();
   const { id } = await params;
-  const [scan] = await db.select().from(scans).where(eq(scans.id, Number(id)));
+  const [scan] = await db
+    .select()
+    .from(scans)
+    .where(and(eq(scans.id, Number(id)), eq(scans.userId, user.id)));
   if (!scan) notFound();
 
   const results = (scan.results ?? {}) as ScanResults;

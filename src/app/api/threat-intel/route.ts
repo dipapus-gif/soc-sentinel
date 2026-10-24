@@ -1,11 +1,20 @@
 import { db } from "@/db";
 import { threatIntel } from "@/db/schema";
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
+import { getSessionUser, unauthorized } from "@/lib/auth";
+import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const rows = await db.select().from(threatIntel).orderBy(desc(threatIntel.lastSeen)).limit(200);
+  const user = await getSessionUser();
+  if (!user) return unauthorized();
+  const rows = await db
+    .select()
+    .from(threatIntel)
+    .where(eq(threatIntel.userId, user.id))
+    .orderBy(desc(threatIntel.lastSeen))
+    .limit(200);
   return Response.json({ items: rows });
 }
 
@@ -47,6 +56,10 @@ function randomHash() {
 }
 
 export async function POST(req: Request) {
+  const user = await getSessionUser();
+  if (!user) return unauthorized();
+  const limit = await rateLimit(`intel:${user.id}`, 30, 60 * 60);
+  if (!limit.ok) return tooManyRequests(limit, "requests");
   const body = await req.json().catch(() => ({}));
   const count = Math.min(Number(body.count) || 6, 20);
 
@@ -57,6 +70,7 @@ export async function POST(req: Request) {
       indicatorType === "ip" ? randomIp() : indicatorType === "domain" ? randomDomain() : randomHash();
     const severity = pick(SEVERITIES);
     return {
+      userId: user.id,
       indicator,
       indicatorType,
       threatType,

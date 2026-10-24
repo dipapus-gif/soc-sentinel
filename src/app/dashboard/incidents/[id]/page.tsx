@@ -1,15 +1,20 @@
 import { db } from "@/db";
 import { incidentEvents, incidents } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { requireUser } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import IncidentDetail from "@/components/dashboard/IncidentDetail";
 
 export const dynamic = "force-dynamic";
 
 export default async function IncidentDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireUser();
   const { id } = await params;
   const incidentId = Number(id);
-  const [incident] = await db.select().from(incidents).where(eq(incidents.id, incidentId));
+  const [incident] = await db
+    .select()
+    .from(incidents)
+    .where(and(eq(incidents.id, incidentId), eq(incidents.userId, user.id)));
   if (!incident) notFound();
   const events = await db
     .select()

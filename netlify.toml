@@ -9,8 +9,13 @@
   package = "@netlify/plugin-nextjs"
 
 # Set these in Netlify: Site configuration > Environment variables
-#   DATABASE_URL        - required. PostgreSQL connection string (Neon, Supabase, ...)
-#   DASHBOARD_PASSWORD  - required. 12+ characters. Locks /dashboard and /api/*
-#   DASHBOARD_USER      - optional. Defaults to "admin"
-#   OPENAI_API_KEY      - optional. Upgrades the AI Co-Pilot to a full LLM
-#   OPENAI_MODEL        - optional. Defaults to gpt-4o-mini
+#   DATABASE_URL          - required. PostgreSQL connection string (Neon, Supabase, ...)
+#   AUTH_SECRET           - required. 32+ random characters. Signs sign-in cookies and encrypts
+#                           SIEM tokens. Mark it "Contains secret values". Changing it signs
+#                           everyone out and makes saved SIEM tokens unreadable.
+#   SIGNUP_ENABLED        - optional. Set to "false" to close new sign-ups.
+#   TOKEN_ENCRYPTION_KEY  - optional. Separate 32+ char key for SIEM token encryption.
+#   OPENAI_API_KEY        - optional. Upgrades the AI Co-Pilot to a full LLM
+#   OPENAI_MODEL          - optional. Defaults to gpt-4o-mini
+#
+# Users sign up with email + password at /signup. Each user only sees their own data.

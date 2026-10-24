@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { db } from "@/db";
 import { scans } from "@/db/schema";
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
+import { requireUser } from "@/lib/auth";
 import ScanForm from "@/components/dashboard/ScanForm";
 import { StatusBadge } from "@/components/ui/Badge";
 import { relativeTime } from "@/lib/format";
@@ -9,7 +10,13 @@ import { relativeTime } from "@/lib/format";
 export const dynamic = "force-dynamic";
 
 export default async function ScannerPage() {
-  const allScans = await db.select().from(scans).orderBy(desc(scans.createdAt)).limit(30);
+  const user = await requireUser();
+  const allScans = await db
+    .select()
+    .from(scans)
+    .where(eq(scans.userId, user.id))
+    .orderBy(desc(scans.createdAt))
+    .limit(30);
 
   return (
     <div className="space-y-6">

@@ -1,6 +1,8 @@
 import { db } from "@/db";
 import { scans } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
+import { getSessionUser, unauthorized } from "@/lib/auth";
+import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { checkDns, checkWebSecurity, computeRiskScore, scanPorts } from "@/lib/scanner";
 import { assertPublicHost } from "@/lib/netguard";
 
@@ -9,7 +11,9 @@ export const runtime = "nodejs";
 export const maxDuration = 26;
 
 export async function GET() {
-  const rows = await db.select().from(scans).orderBy(desc(scans.createdAt)).limit(50);
+  const user = await getSessionUser();
+  if (!user) return unauthorized();
+  const rows = await db.select().from(scans).where(eq(scans.userId, user.id)).orderBy(desc(scans.createdAt)).limit(50);
   return Response.json({ scans: rows });
 }
 
@@ -24,6 +28,8 @@ function normalizeHost(input: string): { hostname: string; url: string } {
 }
 
 export async function POST(req: Request) {
+  const user = await getSessionUser();
+  if (!user) return unauthorized();
   const body = await req.json().catch(() => ({}));
   const target = typeof body.target === "string" ? body.target.trim().slice(0, 253) : "";
   const scanType = body.scanType === "network" || body.scanType === "web" ? body.scanType : "full";
@@ -43,9 +49,13 @@ export async function POST(req: Request) {
     return Response.json({ error: err instanceof Error ? err.message : "Target not allowed." }, { status: 400 });
   }
 
+  // Scans send real network traffic from this server, so cap how many each account can start.
+  const limit = await rateLimit(`scan:${user.id}`, 20, 60 * 60);
+  if (!limit.ok) return tooManyRequests(limit, "scans");
+
   const [scan] = await db
     .insert(scans)
-    .values({ target, scanType, status: "running", authorizedBy: authorizedBy || "confirmed" })
+    .values({ userId: user.id, target, scanType, status: "running", authorizedBy: authorizedBy || user.email })
     .returning();
 
   try {
