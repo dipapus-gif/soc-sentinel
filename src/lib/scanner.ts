@@ -1,6 +1,7 @@
 import { connect } from "node:net";
 import { connect as tlsConnect } from "node:tls";
 import dns from "node:dns/promises";
+import type { VtReport } from "./virustotal";
 
 // ---------------------------------------------------------------------------
 // Lightweight, safe "attack surface" scanning utilities.
@@ -112,19 +113,51 @@ const SECURITY_HEADERS: { header: string; advice: string; severityIfMissing: Hea
   },
 ];
 
-const SENSITIVE_PATHS = [
-  "/.env",
-  "/.git/config",
-  "/.git/HEAD",
-  "/wp-config.php.bak",
-  "/.aws/credentials",
-  "/config.php.bak",
-  "/.DS_Store",
-  "/backup.zip",
-  "/phpinfo.php",
-  "/server-status",
-  "/.well-known/security.txt",
+// Each path is only reported when the response body actually looks like that file. Many hosts (including
+// free hosting platforms) answer HTTP 200 for every URL with a custom "not found" page or a bot-check page,
+// so a bare 200 status is NOT evidence that a sensitive file is exposed.
+const SENSITIVE_PATHS: { path: string; risk: "info" | "high"; signature: RegExp }[] = [
+  { path: "/.env", risk: "high", signature: /^\s*[A-Z][A-Z0-9_]{2,}\s*=\s*\S*/m },
+  { path: "/.git/config", risk: "high", signature: /\[core\]|\[remote "/ },
+  { path: "/.git/HEAD", risk: "high", signature: /^ref:\s*refs\//m },
+  { path: "/wp-config.php.bak", risk: "high", signature: /DB_NAME|DB_PASSWORD|table_prefix/ },
+  { path: "/.aws/credentials", risk: "high", signature: /aws_access_key_id|aws_secret_access_key/i },
+  { path: "/config.php.bak", risk: "high", signature: /<\?php|\$(db|conf|config)[a-z_]*\s*=|DB_(HOST|PASS)/i },
+  { path: "/.DS_Store", risk: "high", signature: /Bud1/ },
+  { path: "/backup.zip", risk: "high", signature: /^PK\x03\x04/ },
+  { path: "/phpinfo.php", risk: "high", signature: /phpinfo\(\)|PHP Version/i },
+  { path: "/server-status", risk: "high", signature: /Apache Server Status|Server Version:/i },
+  { path: "/.well-known/security.txt", risk: "info", signature: /^\s*Contact:/im },
 ];
+
+/** Read at most `max` bytes of a response body (as latin1 text) without downloading large files. */
+async function readHead(res: Response, max = 4096): Promise<string> {
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const chunks: Buffer[] = [];
+  let total = 0;
+  try {
+    while (total < max) {
+      const { done, value } = await reader.read();
+      if (done || !value) break;
+      chunks.push(Buffer.from(value));
+      total += value.byteLength;
+    }
+  } catch {
+    /* partial body is fine */
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+  return Buffer.concat(chunks).subarray(0, max).toString("latin1");
+}
+
+/** JavaScript "are you a browser?" interstitials (InfinityFree's aes.js / __test cookie, Cloudflare, etc.). */
+function looksLikeBotChallenge(head: string): boolean {
+  return (
+    (/\/aes\.js/i.test(head) && /__test/i.test(head)) ||
+    /Checking your browser before accessing|cf-browser-verification|Just a moment\.\.\.|_Incapsula_Resource/i.test(head)
+  );
+}
 
 export type WebCheckResult = {
   finalUrl: string;
@@ -135,6 +168,10 @@ export type WebCheckResult = {
   tls: TlsInfo | null;
   server?: string;
   poweredBy?: string;
+  /** The site answered with a JavaScript bot check instead of its real page, so page-level checks were skipped. */
+  botChallenge?: boolean;
+  /** The site returns HTTP 200 for pages that do not exist (a "soft 404"). */
+  softNotFound?: boolean;
   error?: string;
 };
 
@@ -249,32 +286,50 @@ export async function checkWebSecurity(targetUrl: string): Promise<WebCheckResul
     const setCookie = res.headers.get("set-cookie");
     const cookies = setCookie ? parseCookies(setCookie.split(/,(?=[^;]+?=)/)) : [];
 
+    const mainHead = await readHead(res, 8192);
+    const botChallenge = looksLikeBotChallenge(mainHead);
+
     // TLS inspection and sensitive-path checks run in parallel to keep the whole
     // scan inside serverless time limits (Netlify's default is ~10 seconds).
     const exposedPaths: { path: string; status: number; risk: "info" | "high" }[] = [];
     const tlsPromise: Promise<TlsInfo | null> =
       url.protocol === "https:" ? getTlsInfo(url.hostname, 443, 3000) : Promise.resolve(null);
-    const pathsPromise: Promise<void[]> = Promise.all(
-      SENSITIVE_PATHS.map(async (path): Promise<void> => {
-        try {
-          const c = new AbortController();
-          const t = setTimeout(() => c.abort(), 3000);
-          const r = await fetch(`${url.origin}${path}`, {
-            method: "GET",
-            redirect: "manual",
-            signal: c.signal,
-            headers: { "User-Agent": "SOC-Sentinel-Scanner/1.0 (+authorized-security-assessment)" },
-          });
-          clearTimeout(t);
-          if (r.status === 200) {
-            exposedPaths.push({ path, status: r.status, risk: path.includes("security.txt") ? "info" : "high" });
-          }
-        } catch {
-          // ignore unreachable path checks
-        }
-      })
-    );
-    const tls = (await Promise.all([tlsPromise, pathsPromise]))[0];
+
+    const probe = async (path: string): Promise<{ status: number; head: string } | null> => {
+      const c = new AbortController();
+      const t = setTimeout(() => c.abort(), 3000);
+      try {
+        const r = await fetch(`${url.origin}${path}`, {
+          method: "GET",
+          redirect: "manual",
+          signal: c.signal,
+          headers: { "User-Agent": "SOC-Sentinel-Scanner/1.0 (+authorized-security-assessment)" },
+        });
+        const head = r.status === 200 ? await readHead(r, 4096) : "";
+        return { status: r.status, head };
+      } catch {
+        return null; // unreachable path
+      } finally {
+        clearTimeout(t);
+      }
+    };
+
+    // A path that cannot exist: if the server answers 200 anyway it is a "soft 404" site.
+    const baselinePromise = probe(`/sentinel-nonexistent-${Math.random().toString(36).slice(2, 10)}`);
+    const pathsPromise = Promise.all(SENSITIVE_PATHS.map(async (def) => ({ def, r: await probe(def.path) })));
+
+    const [tls, baseline, probed] = await Promise.all([tlsPromise, baselinePromise, pathsPromise]);
+    const softNotFound = baseline?.status === 200;
+
+    if (!botChallenge) {
+      for (const { def, r } of probed) {
+        if (!r || r.status !== 200) continue;
+        if (softNotFound && baseline && r.head === baseline.head) continue; // identical to the generic "not found" page
+        if (looksLikeBotChallenge(r.head)) continue;
+        if (!def.signature.test(r.head)) continue; // 200 but it is not actually that file
+        exposedPaths.push({ path: def.path, status: r.status, risk: def.risk });
+      }
+    }
 
     return {
       finalUrl: res.url,
@@ -285,6 +340,8 @@ export async function checkWebSecurity(targetUrl: string): Promise<WebCheckResul
       tls,
       server: res.headers.get("server") ?? undefined,
       poweredBy: res.headers.get("x-powered-by") ?? undefined,
+      botChallenge,
+      softNotFound,
     };
   } catch (err) {
     clearTimeout(timeout);
@@ -344,6 +401,7 @@ export function computeRiskScore(input: {
   ports: PortResult[];
   web: WebCheckResult | null;
   dnsInfo: DnsInfo | null;
+  vt?: VtReport | null;
 }): { score: number; level: "low" | "medium" | "high" | "critical"; findings: string[] } {
   let score = 0;
   const findings: string[] = [];
@@ -364,6 +422,32 @@ export function computeRiskScore(input: {
   if (openCount > 6) {
     score += 10;
     findings.push(`Large attack surface: ${openCount} open ports detected.`);
+  }
+
+  // VirusTotal verdict: the strongest single signal we have, so it can dominate the score.
+  if (input.vt?.status === "completed" && input.vt.stats) {
+    const { malicious, suspicious } = input.vt.stats;
+    if (malicious > 0) {
+      score += Math.min(70, 35 + malicious * 5);
+      findings.push(`VirusTotal: ${malicious} security vendor(s) flag ${input.vt.indicator} as malicious.`);
+    }
+    if (suspicious > 0) {
+      score += Math.min(25, suspicious * 8);
+      findings.push(`VirusTotal: ${suspicious} security vendor(s) flag ${input.vt.indicator} as suspicious.`);
+    }
+    if (malicious === 0 && suspicious === 0) {
+      findings.push(`VirusTotal: no security vendor flagged ${input.vt.indicator} (clean).`);
+    }
+  } else if (input.vt?.status === "queued") {
+    findings.push("VirusTotal analysis is still running — refresh the report in a moment for the verdict.");
+  } else if (input.vt?.status === "error" && input.vt.error) {
+    findings.push(`VirusTotal lookup unavailable: ${input.vt.error}`);
+  }
+
+  if (input.web?.botChallenge) {
+    findings.push(
+      "The site serves a JavaScript bot check to automated clients (common on free hosting such as InfinityFree), so page-level checks such as sensitive-file probing could not be performed."
+    );
   }
 
   if (input.web) {

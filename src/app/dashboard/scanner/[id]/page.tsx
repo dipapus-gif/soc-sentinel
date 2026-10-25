@@ -6,6 +6,9 @@ import { notFound } from "next/navigation";
 import { StatusBadge } from "@/components/ui/Badge";
 import { formatDate } from "@/lib/format";
 import EscalateScanButton from "@/components/dashboard/EscalateScanButton";
+import VirusTotalPanel from "@/components/dashboard/VirusTotalPanel";
+import { buildIncidentFromScan } from "@/lib/incidentReport";
+import { vtConfigured, type VtReport } from "@/lib/virustotal";
 import type { DnsInfo, PortResult, WebCheckResult } from "@/lib/scanner";
 import { AlertTriangle, CheckCircle2, Globe, Network, ShieldQuestion, XCircle } from "lucide-react";
 
@@ -15,6 +18,7 @@ type ScanResults = {
   ports?: PortResult[];
   web?: WebCheckResult | null;
   dnsInfo?: DnsInfo | null;
+  vt?: VtReport | null;
   hostname?: string;
 };
 
@@ -31,6 +35,8 @@ export default async function ScanDetailPage({ params }: { params: Promise<{ id:
   const ports = results.ports ?? [];
   const web = results.web ?? null;
   const dnsInfo = results.dnsInfo ?? null;
+  const vt = results.vt ?? null;
+  const canUseVt = vtConfigured();
   const openPorts = ports.filter((p) => p.state === "open");
   const findings = scan.summary ? scan.summary.split(" | ") : [];
 
@@ -52,7 +58,7 @@ export default async function ScanDetailPage({ params }: { params: Promise<{ id:
             <p className={`text-3xl font-bold ${riskColor}`}>{scan.riskScore}</p>
             <p className="text-xs text-slate-500">Risk Score / 100</p>
           </div>
-          <EscalateScanButton target={scan.target} summary={scan.summary} riskScore={scan.riskScore} />
+          <EscalateScanButton payload={buildIncidentFromScan(scan)} />
         </div>
       </div>
 
@@ -69,6 +75,21 @@ export default async function ScanDetailPage({ params }: { params: Promise<{ id:
           ))}
         </ul>
       </div>
+
+      {web?.botChallenge && (
+        <div className="rounded-2xl border border-sky-500/20 bg-sky-500/5 p-4 text-sm text-sky-200">
+          This site answers automated clients with a JavaScript bot check (common on free hosting such as InfinityFree).
+          The header results below describe that challenge response, and file-exposure probing was skipped because every
+          path returns the same check page.
+        </div>
+      )}
+
+      {vt && <VirusTotalPanel scanId={scan.id} report={vt} />}
+      {!vt && canUseVt && scan.scanType !== "network" && (
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-slate-400">
+          This scan has no VirusTotal analysis yet. Run a new scan of type Full or VirusTotal to add one.
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {ports.length > 0 && (

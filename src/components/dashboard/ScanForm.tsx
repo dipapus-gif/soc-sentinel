@@ -16,7 +16,7 @@ export default function ScanForm() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!authorized) {
+    if (scanType !== "virustotal" && !authorized) {
       setError("You must confirm you own or are authorized to test this target.");
       return;
     }
@@ -48,12 +48,12 @@ export default function ScanForm() {
         <h2 className="text-sm font-semibold text-white">Run a New Scan</h2>
       </div>
       <div>
-        <label className="text-xs font-medium text-slate-400">Target (domain or IP)</label>
+        <label className="text-xs font-medium text-slate-400">Target (URL, domain, IP{scanType === "virustotal" ? " or file hash" : ""})</label>
         <input
           value={target}
           onChange={(e) => setTarget(e.target.value)}
           required
-          placeholder="example.com or 203.0.113.10"
+          placeholder={scanType === "virustotal" ? "https://example.com/page, example.com, 203.0.113.10 or a SHA-256" : "example.com or 203.0.113.10"}
           className="mt-1 w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
         />
       </div>
@@ -64,7 +64,8 @@ export default function ScanForm() {
           onChange={(e) => setScanType(e.target.value)}
           className="mt-1 w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
         >
-          <option value="full">Full (network + web + DNS)</option>
+          <option value="full">Full (network + web + DNS + VirusTotal)</option>
+          <option value="virustotal">VirusTotal only (URL / domain / IP / file hash)</option>
           <option value="network">Network only (port scan)</option>
           <option value="web">Web only (headers/TLS/DNS)</option>
         </select>
@@ -78,6 +79,12 @@ export default function ScanForm() {
           className="mt-1 w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
         />
       </div>
+      {scanType === "virustotal" ? (
+        <p className="rounded-lg border border-sky-500/20 bg-sky-500/5 p-3 text-xs text-sky-200">
+          VirusTotal checks the target with 90+ security engines, like virustotal.com. Nothing is scanned from this server.
+          Submitting a URL makes it visible to VirusTotal and its community.
+        </p>
+      ) : (
       <label className="flex items-start gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-200">
         <input
           type="checkbox"
@@ -91,6 +98,7 @@ export default function ScanForm() {
           DNS).
         </span>
       </label>
+      )}
       {error && <p className="text-xs text-rose-400">{error}</p>}
       <button
         type="submit"

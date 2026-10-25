@@ -26,6 +26,14 @@
 
 **Upgrading an existing database:** run `db/2026-10-24-user-accounts.sql` in the Neon SQL Editor before deploying this version.
 
+## VirusTotal scanning
+Add `VT_API_KEY` (free key from virustotal.com > your profile > API key) under Netlify environment variables and redeploy.
+- Scanner > scan type **VirusTotal only** accepts a URL, domain, IP address or file hash (MD5/SHA-1/SHA-256) and shows the
+  same multi-engine verdict, per-vendor table, categories and details as virustotal.com, with Reanalyze and a link to the full report.
+- **Full** scans also include a VirusTotal lookup when the key is set, and it feeds the risk score.
+- The key stays on the server. Free keys allow 4 lookups/minute and 500/day. Submitting a URL makes it visible to VirusTotal.
+- File upload is not supported (Netlify functions cap request size); look files up by hash instead.
+
 ## Know before going public
 - Scanning third-party sites without permission can be illegal. Only scan what you own or are authorised to test.
 - Accounts do not yet have email verification or password reset (this needs an email service). Use `SIGNUP_ENABLED=false` if you do not want strangers creating accounts.

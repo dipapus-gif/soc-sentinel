@@ -5,6 +5,7 @@ import { getSessionUser, unauthorized } from "@/lib/auth";
 import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { checkDns, checkWebSecurity, computeRiskScore, scanPorts } from "@/lib/scanner";
 import { assertPublicHost } from "@/lib/netguard";
+import { isHashTarget, virusTotalScan, vtConfigured } from "@/lib/virustotal";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -32,11 +33,21 @@ export async function POST(req: Request) {
   if (!user) return unauthorized();
   const body = await req.json().catch(() => ({}));
   const target = typeof body.target === "string" ? body.target.trim().slice(0, 253) : "";
-  const scanType = body.scanType === "network" || body.scanType === "web" ? body.scanType : "full";
+  const requestedType =
+    body.scanType === "network" || body.scanType === "web" || body.scanType === "virustotal" ? body.scanType : "full";
+  // A file hash can only be looked up on VirusTotal; there is nothing to port-scan.
+  const scanType = target && isHashTarget(target) ? "virustotal" : requestedType;
   const authorizedBy = typeof body.authorizedBy === "string" && body.authorizedBy.trim() ? body.authorizedBy.trim() : "";
 
   if (!target) return Response.json({ error: "Target is required" }, { status: 400 });
-  if (!body.authorized) {
+  if (scanType === "virustotal" && !vtConfigured()) {
+    return Response.json(
+      { error: "VirusTotal is not configured on this server. Add the VT_API_KEY environment variable in Netlify and redeploy." },
+      { status: 400 }
+    );
+  }
+  // VirusTotal lookups are performed by VirusTotal, not by this server, so they need no authorization tick.
+  if (scanType !== "virustotal" && !body.authorized) {
     return Response.json(
       { error: "You must confirm you are authorized to scan this target." },
       { status: 400 }
@@ -44,7 +55,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    await assertPublicHost(normalizeHost(target).hostname);
+    if (scanType !== "virustotal") await assertPublicHost(normalizeHost(target).hostname);
   } catch (err) {
     return Response.json({ error: err instanceof Error ? err.message : "Target not allowed." }, { status: 400 });
   }
@@ -60,16 +71,19 @@ export async function POST(req: Request) {
 
   try {
     const { hostname } = normalizeHost(target);
+    const runLocal = scanType !== "virustotal";
+    const runVt = scanType === "virustotal" || ((scanType === "full" || scanType === "web") && vtConfigured());
 
-    const [ports, web, dnsInfo] = await Promise.all([
-      scanType !== "web" ? scanPorts(hostname) : Promise.resolve([]),
-      scanType !== "network" ? checkWebSecurity(target) : Promise.resolve(null),
-      scanType !== "network" ? checkDns(hostname) : Promise.resolve(null),
+    const [ports, web, dnsInfo, vt] = await Promise.all([
+      runLocal && scanType !== "web" ? scanPorts(hostname) : Promise.resolve([]),
+      runLocal && scanType !== "network" ? checkWebSecurity(target) : Promise.resolve(null),
+      runLocal && scanType !== "network" ? checkDns(hostname) : Promise.resolve(null),
+      runVt ? virusTotalScan(target) : Promise.resolve(null),
     ]);
 
-    const risk = computeRiskScore({ ports, web, dnsInfo });
+    const risk = computeRiskScore({ ports, web, dnsInfo, vt });
 
-    const results = { ports, web, dnsInfo, hostname };
+    const results = { ports, web, dnsInfo, vt, hostname };
 
     const [updated] = await db
       .update(scans)

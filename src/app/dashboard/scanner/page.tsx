@@ -23,7 +23,7 @@ export default async function ScannerPage() {
       <div>
         <h1 className="text-2xl font-bold text-white">Vulnerability Scanner</h1>
         <p className="mt-1 text-sm text-slate-400">
-          Safe nmap-style TCP port scanning, HTTP security header, TLS, and DNS posture checks.
+          Safe nmap-style TCP port scanning, HTTP security header, TLS and DNS posture checks, plus VirusTotal multi-engine analysis of URLs, domains, IPs and file hashes.
         </p>
       </div>
 

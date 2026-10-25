@@ -4,25 +4,26 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileWarning, Loader2 } from "lucide-react";
 
-export default function EscalateScanButton({ target, summary, riskScore }: { target: string; summary: string; riskScore: number }) {
+export type EscalationPayload = {
+  title: string;
+  description: string;
+  severity: string;
+  category: string;
+  affectedAssets: string;
+  mitreTechniques: string[];
+};
+
+export default function EscalateScanButton({ payload }: { payload: EscalationPayload }) {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
   async function escalate() {
     setLoading(true);
     try {
-      const severity = riskScore >= 70 ? "critical" : riskScore >= 40 ? "high" : riskScore >= 15 ? "medium" : "low";
       const res = await fetch("/api/incidents", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: `Vulnerability findings on ${target}`,
-          description: summary,
-          severity,
-          category: "vulnerability",
-          affectedAssets: target,
-          source: "scanner",
-        }),
+        body: JSON.stringify({ ...payload, source: "scanner" }),
       });
       const data = await res.json();
       if (res.ok) router.push(`/dashboard/incidents/${data.incident.id}`);

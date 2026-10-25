@@ -11,6 +11,30 @@ import { Printer, Send, Trash2 } from "lucide-react";
 const STATUSES = ["open", "investigating", "contained", "eradicated", "resolved"];
 const SEVERITIES = ["low", "medium", "high", "critical"];
 
+/** Renders the structured incident text ("## " sections, "### " finding titles, "- " bullets). */
+function ReportText({ text }: { text: string }) {
+  const lines = text.split("\n");
+  return (
+    <div className="mt-2 space-y-1 text-sm text-slate-300">
+      {lines.map((line, i) => {
+        if (line.startsWith("## ")) {
+          return <h3 key={i} className="mt-5 border-b border-white/10 pb-1 text-sm font-semibold uppercase tracking-wide text-emerald-300 first:mt-0">{line.slice(3)}</h3>;
+        }
+        if (line.startsWith("### ")) {
+          const sev = /\[(CRITICAL|HIGH|MEDIUM|LOW)\]/.exec(line)?.[1];
+          const color = sev === "CRITICAL" ? "text-rose-300" : sev === "HIGH" ? "text-orange-300" : sev === "MEDIUM" ? "text-amber-300" : "text-slate-200";
+          return <h4 key={i} className={`mt-3 font-semibold ${color}`}>{line.slice(4)}</h4>;
+        }
+        if (line.startsWith("- ")) {
+          return <p key={i} className="flex gap-2 pl-2"><span className="text-slate-500">•</span><span className="break-words">{line.slice(2)}</span></p>;
+        }
+        if (line.trim() === "") return <div key={i} className="h-1" />;
+        return <p key={i} className="break-words">{line}</p>;
+      })}
+    </div>
+  );
+}
+
 export default function IncidentDetail({ incident, events }: { incident: Incident; events: IncidentEvent[] }) {
   const router = useRouter();
   const [status, setStatus] = useState(incident.status);
@@ -123,8 +147,16 @@ export default function IncidentDetail({ incident, events }: { incident: Inciden
       </div>
 
       <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
-        <h2 className="text-sm font-semibold text-white">Description</h2>
-        <p className="mt-2 whitespace-pre-wrap text-sm text-slate-300">{incident.description || "No description provided."}</p>
+        <h2 className="text-sm font-semibold text-white">Incident Report</h2>
+        {incident.description ? (
+          incident.description.includes("## ") ? (
+            <ReportText text={incident.description} />
+          ) : (
+            <p className="mt-2 whitespace-pre-wrap text-sm text-slate-300">{incident.description}</p>
+          )
+        ) : (
+          <p className="mt-2 text-sm text-slate-300">No description provided.</p>
+        )}
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Affected Assets</p>
