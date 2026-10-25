@@ -14,6 +14,7 @@ import {
   Swords,
   Satellite,
   Bot,
+  Users,
   Menu,
   X,
   ShieldCheck,
@@ -21,6 +22,7 @@ import {
 
 const NAV = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  { href: "/dashboard/customers", label: "Customers", icon: Users },
   { href: "/dashboard/scanner", label: "Vulnerability Scanner", icon: Radar },
   { href: "/dashboard/threat-intel", label: "Threat Intelligence", icon: ShieldAlert },
   { href: "/dashboard/mitre", label: "MITRE ATT&CK", icon: Network },

@@ -1,6 +1,6 @@
 import { db } from "@/db";
-import { scans } from "@/db/schema";
-import { desc, eq } from "drizzle-orm";
+import { customers, scans } from "@/db/schema";
+import { and, desc, eq } from "drizzle-orm";
 import { getSessionUser, unauthorized } from "@/lib/auth";
 import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { checkDns, checkWebSecurity, computeRiskScore, scanPorts } from "@/lib/scanner";
@@ -60,13 +60,28 @@ export async function POST(req: Request) {
     return Response.json({ error: err instanceof Error ? err.message : "Target not allowed." }, { status: 400 });
   }
 
+  // Optional: attach the scan to one of this user's customers.
+  let customerId: number | null = null;
+  if (body.customerId !== undefined && body.customerId !== null && body.customerId !== "") {
+    const requested = Number(body.customerId);
+    if (!Number.isInteger(requested) || requested <= 0) {
+      return Response.json({ error: "Invalid customer." }, { status: 400 });
+    }
+    const [owned] = await db
+      .select({ id: customers.id })
+      .from(customers)
+      .where(and(eq(customers.id, requested), eq(customers.userId, user.id)));
+    if (!owned) return Response.json({ error: "Customer not found." }, { status: 400 });
+    customerId = owned.id;
+  }
+
   // Scans send real network traffic from this server, so cap how many each account can start.
   const limit = await rateLimit(`scan:${user.id}`, 20, 60 * 60);
   if (!limit.ok) return tooManyRequests(limit, "scans");
 
   const [scan] = await db
     .insert(scans)
-    .values({ userId: user.id, target, scanType, status: "running", authorizedBy: authorizedBy || user.email })
+    .values({ userId: user.id, customerId, target, scanType, status: "running", authorizedBy: authorizedBy || user.email })
     .returning();
 
   try {

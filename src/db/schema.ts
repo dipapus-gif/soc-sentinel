@@ -73,6 +73,31 @@ export type IncidentEvent = typeof incidentEvents.$inferSelect;
 export type NewIncidentEvent = typeof incidentEvents.$inferInsert;
 
 // ---------------------------------------------------------------------------
+// Customers — the clients whose systems you scan and monitor.
+// Owned by one user (user_id); scans can be linked to a customer.
+// ---------------------------------------------------------------------------
+export const customers = pgTable(
+  "customers",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    domain: text("domain").notNull().default(""), // primary domain / URL, used to prefill scans
+    contactName: text("contact_name").notNull().default(""),
+    contactEmail: text("contact_email").notNull().default(""),
+    industry: text("industry").notNull().default(""),
+    status: text("status").notNull().default("active"), // active | prospect | inactive
+    notes: text("notes").notNull().default(""),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("customers_user_idx").on(t.userId)]
+);
+
+export type Customer = typeof customers.$inferSelect;
+export type NewCustomer = typeof customers.$inferInsert;
+
+// ---------------------------------------------------------------------------
 // Vulnerability / attack-surface scans
 // ---------------------------------------------------------------------------
 export const scans = pgTable(
@@ -80,6 +105,7 @@ export const scans = pgTable(
   {
     id: serial("id").primaryKey(),
     userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }),
+    customerId: integer("customer_id").references(() => customers.id, { onDelete: "set null" }),
     target: text("target").notNull(),
     scanType: text("scan_type").notNull().default("full"), // network | web | full
     status: text("status").notNull().default("queued"), // queued | running | completed | failed
@@ -90,7 +116,7 @@ export const scans = pgTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
     completedAt: timestamp("completed_at"),
   },
-  (t) => [index("scans_user_idx").on(t.userId)]
+  (t) => [index("scans_user_idx").on(t.userId), index("scans_customer_idx").on(t.customerId)]
 );
 
 export type Scan = typeof scans.$inferSelect;

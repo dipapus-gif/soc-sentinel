@@ -4,9 +4,19 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Radar, ShieldCheck } from "lucide-react";
 
-export default function ScanForm() {
+export type ScanFormCustomer = { id: number; name: string; domain: string };
+
+export default function ScanForm({
+  customers = [],
+  defaultCustomerId,
+}: {
+  customers?: ScanFormCustomer[];
+  defaultCustomerId?: number;
+}) {
   const router = useRouter();
-  const [target, setTarget] = useState("");
+  const initialCustomer = customers.find((c) => c.id === defaultCustomerId);
+  const [customerId, setCustomerId] = useState(initialCustomer ? String(initialCustomer.id) : "");
+  const [target, setTarget] = useState(initialCustomer?.domain ?? "");
   const [scanType, setScanType] = useState("full");
   const [authorized, setAuthorized] = useState(false);
   const [authorizedBy, setAuthorizedBy] = useState("");
@@ -25,7 +35,7 @@ export default function ScanForm() {
       const res = await fetch("/api/scans", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ target, scanType, authorized, authorizedBy }),
+        body: JSON.stringify({ target, scanType, authorized, authorizedBy, customerId: customerId || null }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -47,6 +57,27 @@ export default function ScanForm() {
         <Radar className="h-5 w-5 text-emerald-400" />
         <h2 className="text-sm font-semibold text-white">Run a New Scan</h2>
       </div>
+      {customers.length > 0 && (
+        <div>
+          <label className="text-xs font-medium text-slate-400">Customer (optional)</label>
+          <select
+            value={customerId}
+            onChange={(e) => {
+              setCustomerId(e.target.value);
+              const picked = customers.find((c) => String(c.id) === e.target.value);
+              if (picked?.domain && !target.trim()) setTarget(picked.domain);
+            }}
+            className="mt-1 w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+          >
+            <option value="">No customer</option>
+            {customers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div>
         <label className="text-xs font-medium text-slate-400">Target (URL, domain, IP{scanType === "virustotal" ? " or file hash" : ""})</label>
         <input
