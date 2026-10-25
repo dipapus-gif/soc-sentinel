@@ -25,6 +25,14 @@
 5. **Deploy**, then open the site. `/dashboard` redirects to `/login`; create your account at `/signup`.
 
 **Upgrading an existing database:** run `db/2026-10-24-user-accounts.sql` in the Neon SQL Editor before deploying this version.
+If you already have accounts, also run `db/2026-10-25-customers.sql` (adds the `customers` table and `scans.customer_id`) **before** deploying the Customers update, otherwise the scanner pages will error until it has run.
+
+## Customers
+- **Customers** (sidebar) lists your clients with scan count, highest risk score and how many VirusTotal engines flagged them.
+- Open a customer to see every scan run for them (risk score, VirusTotal verdict, status), edit their details, or start a new scan already linked to them. Their domain is prefilled as the target.
+- The scanner's history also shows the customer and the VirusTotal verdict for each scan. The **Customer** picker on the scan form is optional.
+- Deleting a customer keeps their scans; they just become unassigned.
+- Customer data lives in your Postgres database and is private to the account that created it.
 
 ## VirusTotal scanning
 Add `VT_API_KEY` (free key from virustotal.com > your profile > API key) under Netlify environment variables and redeploy.
