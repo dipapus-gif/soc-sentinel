@@ -1,5 +1,6 @@
 {
-  "name": "nextjs-postgresql-template",
+  "name": "soc-sentinel",
+  "productName": "SOC Sentinel",
   "version": "1.0.0",
   "description": "SOC Sentinel: AI security operations desktop app",
   "author": "SOC Sentinel",

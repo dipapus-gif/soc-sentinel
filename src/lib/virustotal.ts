@@ -97,7 +97,6 @@ class VtError extends Error {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
 
 /** Returns parsed JSON, or null for 404. Throws VtError for everything else. */

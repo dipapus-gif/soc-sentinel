@@ -23,7 +23,7 @@ The app itself triggers no firewall prompt, because its server listens on this c
 
 ### Build it yourself
 ```
-npm install          # once; also refreshes package-lock.json for the new desktop packages
+npm install          # once
 npm run desktop:build   # builds the local server (.next/standalone)
 npm run desktop:start   # opens the app in a window (for trying it out)
 npm run desktop:pack    # creates the installer in dist-desktop/
