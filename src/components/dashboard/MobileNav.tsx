@@ -17,7 +17,6 @@ import {
   Users,
   Menu,
   X,
-  ShieldCheck,
 } from "lucide-react";
 
 const NAV = [
@@ -49,7 +48,8 @@ export default function MobileNav() {
           <div className="w-72 flex-col overflow-y-auto border-r border-white/10 bg-[#0a0f1c] p-4">
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-6 w-6 text-emerald-400" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/logo.png" alt="SOC Sentinel" className="h-8 w-8 rounded-lg" />
                 <span className="text-sm font-bold text-white">SOC SENTINEL</span>
               </div>
               <button onClick={() => setOpen(false)} className="text-slate-400">
