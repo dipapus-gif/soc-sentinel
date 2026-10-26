@@ -3,6 +3,7 @@ appId: com.socsentinel.desktop
 productName: SOC Sentinel
 directories:
   output: dist-desktop
+  buildResources: build # icon.png / icon.ico live here
 # Only the small Electron shell goes in the app archive; the web server is copied as plain files below.
 files:
   - electron/**/*

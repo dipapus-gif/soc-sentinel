@@ -9,9 +9,17 @@ version" below), but the desktop app is the default way to use it.
 
 ### Get the installers
 On GitHub open **Actions > Build desktop installers > Run workflow**. When it finishes, download the installer for your
-system from the run page (Windows `.exe`, macOS `.dmg`, Linux `.AppImage` / `.deb`). The installers are unsigned, so
-Windows SmartScreen and macOS Gatekeeper will warn the first time (Windows: More info > Run anyway; macOS: right-click
-the app > Open).
+system from the run page (Windows `.exe`, macOS `.dmg`, Linux `.AppImage` / `.deb`). The installers are
+**self-contained**: users do not need Node.js, npm, a database or an internet hosting account.
+
+### About the "unknown publisher" warnings
+Windows SmartScreen and macOS Gatekeeper warn about any app that is not **code-signed** with a certificate bought from
+a certificate authority (Windows: roughly $100-400/year, or Azure Trusted Signing; macOS: Apple Developer Program,
+$99/year). No code change can remove that. Until you have one, users click **More info > Run anyway** (Windows) or
+right-click the app > **Open** (macOS). Once you have a certificate, add the repository secrets `CSC_LINK` (the
+certificate file as base64 text) and `CSC_KEY_PASSWORD`; the workflow then signs the installers automatically.
+macOS also needs notarization to be fully warning-free (extra Apple credentials in the workflow).
+The app itself triggers no firewall prompt, because its server listens on this computer only.
 
 ### Build it yourself
 ```

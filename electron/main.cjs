@@ -208,6 +208,7 @@ function createWindow() {
     minHeight: 640,
     backgroundColor: "#0a0f1c",
     title: "SOC Sentinel",
+    icon: path.join(__dirname, "icon.png"),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
