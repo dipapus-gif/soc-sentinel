@@ -1,0 +1,30 @@
+# Packs the desktop app into an installer. Run: npm run desktop:pack  (build the server first: npm run desktop:build)
+appId: com.socsentinel.desktop
+productName: SOC Sentinel
+directories:
+  output: dist-desktop
+# Only the small Electron shell goes in the app archive; the web server is copied as plain files below.
+files:
+  - electron/**/*
+  - package.json
+  - "!node_modules"
+extraResources:
+  - from: .next/standalone
+    to: server
+asar: true
+win:
+  target:
+    - nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+mac:
+  target:
+    - dmg
+  category: public.app-category.developer-tools
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Utility
+  maintainer: SOC Sentinel
