@@ -1,4 +1,55 @@
-# SOC Sentinel: deploy to Netlify
+# SOC Sentinel
+
+SOC Sentinel runs as a **desktop app** that each user installs and runs on their own computer. There is no website to
+host: the app starts a private server on `127.0.0.1` (this computer only), keeps all data in a local database inside
+your user profile, and shows the dashboard in its own window. You can still deploy it as a website (see "Hosted
+version" below), but the desktop app is the default way to use it.
+
+## Desktop app
+
+### Get the installers
+On GitHub open **Actions > Build desktop installers > Run workflow**. When it finishes, download the installer for your
+system from the run page (Windows `.exe`, macOS `.dmg`, Linux `.AppImage` / `.deb`). The installers are
+**self-contained**: users do not need Node.js, npm, a database or an internet hosting account.
+
+### About the "unknown publisher" warnings
+Windows SmartScreen and macOS Gatekeeper warn about any app that is not **code-signed** with a certificate bought from
+a certificate authority (Windows: roughly $100-400/year, or Azure Trusted Signing; macOS: Apple Developer Program,
+$99/year). No code change can remove that. Until you have one, users click **More info > Run anyway** (Windows) or
+right-click the app > **Open** (macOS). Once you have a certificate, add the repository secrets `CSC_LINK` (the
+certificate file as base64 text) and `CSC_KEY_PASSWORD`; the workflow then signs the installers automatically.
+macOS also needs notarization to be fully warning-free (extra Apple credentials in the workflow).
+The app itself triggers no firewall prompt, because its server listens on this computer only.
+
+### Build it yourself
+```
+npm install          # once
+npm run desktop:build   # builds the local server (.next/standalone)
+npm run desktop:start   # opens the app in a window (for trying it out)
+npm run desktop:pack    # creates the installer in dist-desktop/
+```
+Needs Node.js 22.
+
+### First run
+Open the app and create your account on the sign-up screen (the account lives only on this computer).
+
+### Settings
+**File > Settings** opens `config.json`. Fill in what you want, save, then **File > Restart**:
+- `VT_API_KEY`: free key from virustotal.com (profile > API key) to turn on VirusTotal scans.
+- `OPENAI_API_KEY` / `OPENAI_MODEL`: optional, upgrades the AI co-pilot.
+
+### Where your data is
+In the app-data folder (**File > Open data folder**): Windows `%APPDATA%\SOC Sentinel`, macOS
+`~/Library/Application Support/SOC Sentinel`, Linux `~/.config/SOC Sentinel`. It holds the database (`data/pgdata`), the
+random signing key (`secret.key`) and `config.json`. Back up the whole folder to move to another computer. Deleting
+`secret.key` signs you out and makes saved SIEM tokens unreadable.
+
+### Security notes
+- The server listens on `127.0.0.1` only and rejects requests for any other host name.
+- The app still has a login, so other people using the same computer cannot open your data from the browser.
+- The app makes outbound requests only for the things you ask for: scans, VirusTotal lookups, SIEM tests and the optional AI co-pilot.
+
+# Hosted version (optional): deploy to Netlify
 
 ## What changed from the original zip
 - **User accounts.** People sign up at `/signup` with email + password and sign in at `/login`. Passwords are hashed with scrypt; sessions are signed, HTTP-only cookies (7 days).

@@ -27,12 +27,15 @@ export function unauthorized() {
   return Response.json({ error: "Authentication required" }, { status: 401 });
 }
 
+// The desktop app is served over plain http on 127.0.0.1, where a "Secure" cookie would not be stored reliably.
+const SECURE_COOKIES = process.env.NODE_ENV === "production" && process.env.SOC_DESKTOP !== "1";
+
 export async function startSession(user: SessionUser) {
   const token = await signSession(user);
   const store = await cookies();
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: SECURE_COOKIES,
     sameSite: "lax",
     path: "/",
     maxAge: SESSION_MAX_AGE_SECONDS,
@@ -43,7 +46,7 @@ export async function endSession() {
   const store = await cookies();
   store.set(SESSION_COOKIE, "", {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: SECURE_COOKIES,
     sameSite: "lax",
     path: "/",
     maxAge: 0,

@@ -1,0 +1,41 @@
+name: Build desktop installers
+
+# Run it from the repo's Actions tab ("Run workflow"), or push a tag like v1.0.0.
+# The installers appear as downloadable artifacts on the finished run.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # `npm install` (not `npm ci`) so a lockfile that has not been refreshed yet still works.
+      - run: npm install
+      - run: npm run desktop:build
+      - run: npx electron-builder --publish never
+        env:
+          # Unsigned unless you add these two repository secrets (Settings > Secrets and variables > Actions):
+          # a code-signing certificate (.pfx / .p12, base64 text) and its password. See the README.
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: soc-sentinel-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            dist-desktop/*.exe
+            dist-desktop/*.dmg
+            dist-desktop/*.AppImage
+            dist-desktop/*.deb

@@ -14,7 +14,6 @@ import {
   Satellite,
   Bot,
   Users,
-  ShieldCheck,
 } from "lucide-react";
 
 const NAV = [
@@ -35,7 +34,8 @@ export default function Sidebar() {
   return (
     <aside className="hidden w-64 shrink-0 flex-col border-r border-white/10 bg-[#0a0f1c] lg:flex">
       <div className="flex items-center gap-2 border-b border-white/10 px-5 py-5">
-        <ShieldCheck className="h-7 w-7 text-emerald-400" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo.png" alt="SOC Sentinel" className="h-9 w-9 rounded-lg" />
         <div>
           <p className="text-sm font-bold tracking-wide text-white">SOC SENTINEL</p>
           <p className="text-[11px] text-slate-500">AI Security Operations</p>

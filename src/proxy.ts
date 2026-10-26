@@ -27,6 +27,15 @@ export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const isApi = pathname.startsWith("/api/");
 
+  // Desktop app: only answer requests addressed to the local server itself. This blocks "DNS rebinding",
+  // where a website tricks the browser into talking to a local port under the attacker's own hostname.
+  if (process.env.SOC_DESKTOP === "1") {
+    const host = req.headers.get("host");
+    if (host !== `127.0.0.1:${process.env.PORT}`) {
+      return new NextResponse("Forbidden", { status: 403 });
+    }
+  }
+
   // Block cross-site form posts / fetches that try to ride on someone's cookie.
   if (isApi && !SAFE_METHODS.has(req.method) && !sameOrigin(req)) {
     return NextResponse.json({ error: "Cross-site request blocked" }, { status: 403 });
