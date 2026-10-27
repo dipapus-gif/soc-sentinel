@@ -4,6 +4,11 @@ name: Build Android app
 on:
   workflow_dispatch:
   push:
+    branches:
+      - feature/desktop-app
+    paths:
+      - "mobile/**"
+      - ".github/workflows/android.yml"
     tags:
       - "v*"
 
