@@ -10,7 +10,7 @@ dashboard in its own window.
 ## Install
 
 On GitHub open **Actions > Build desktop installers > Run workflow**. When it finishes, download the installer for your
-system from the run page (Windows `.exe`, macOS `.dmg`, Linux `.AppImage` / `.deb`) and run it. The installers are
+system from the run page (Windows `.exe`, macOS `.dmg` (Apple-silicon Macs), Linux `.AppImage` / `.deb`) and run it. The installers are
 **self-contained**: you do not need Node.js, npm, a database or any hosting account.
 
 ### About the "unknown publisher" warnings
