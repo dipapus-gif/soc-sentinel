@@ -1,0 +1,52 @@
+name: Build iPhone app
+
+# Run it from the repo's Actions tab ("Run workflow"). Produces an UNSIGNED soc-sentinel.ipa artifact.
+# An iPhone only runs apps signed by Apple, so the .ipa must be signed with your Apple ID before installing
+# (free Apple ID with AltStore / Sideloadly lasts 7 days; a paid $99/yr developer account lasts a year or goes to TestFlight).
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/desktop-app
+    paths:
+      - "mobile/**"
+      - ".github/workflows/ios.yml"
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run icons
+      - run: npx cap sync ios
+      - name: Build (unsigned)
+        working-directory: mobile/ios/App
+        run: |
+          set +e
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee ../../xcode.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            msg=$(grep -E "error:|\*\* BUILD" ../../xcode.log | tail -n 30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=xcodebuild failed::$msg"
+          fi
+          exit $code
+      - name: Package .ipa
+        run: |
+          rm -rf Payload && mkdir Payload
+          cp -R ios/App/build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry soc-sentinel.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: soc-sentinel-iphone-unsigned
+          if-no-files-found: error
+          path: mobile/soc-sentinel.ipa

@@ -45,5 +45,17 @@ async function logo(size) {
     fs.writeFileSync(single, await sharp({ create: { width, height, channels: 4, background: BG } })
       .composite([{ input: await logo(Math.round(Math.min(width, height) * 0.4)), gravity: "center" }]).png().toBuffer());
   }
+  // iOS: one 1024px icon (no transparency) and the splash images
+  const IOS = path.join(__dirname, "..", "ios", "App", "App", "Assets.xcassets");
+  if (fs.existsSync(IOS)) {
+    fs.writeFileSync(path.join(IOS, "AppIcon.appiconset", "AppIcon-512@2x.png"),
+      await sharp({ create: { width: 1024, height: 1024, channels: 3, background: BG } })
+        .composite([{ input: await logo(880), gravity: "center" }]).png().toBuffer());
+    for (const f of fs.readdirSync(path.join(IOS, "Splash.imageset")).filter((n) => n.endsWith(".png"))) {
+      fs.writeFileSync(path.join(IOS, "Splash.imageset", f),
+        await sharp({ create: { width: 2732, height: 2732, channels: 3, background: BG } })
+          .composite([{ input: await logo(1000), gravity: "center" }]).png().toBuffer());
+    }
+  }
   console.log("icons done");
 })();
