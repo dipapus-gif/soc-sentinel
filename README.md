@@ -24,6 +24,15 @@ The app itself triggers no firewall prompt, because its server listens on this c
 
 ## First run
 Open the app and create your account on the sign-up screen. The account lives only on this computer.
+You are then shown a **recovery code** (like `7N01-JMH1-BM7Z-JTXS-1JQT`). Save it: it is shown once.
+
+## Forgot your password?
+There is no email service, so passwords are reset with the recovery code. On the sign-in screen click
+**Forgot your password?**, enter your email, the recovery code and a new password. Using a code gives you a **new** one,
+so save that too. You can change your password or create a new recovery code any time under **Account** (click your name
+at the top right). Accounts made before recovery codes existed see a banner asking you to create one.
+If you lose both the password and the recovery code, the only way back in is to start fresh: close the app and delete the
+`data` folder (**File > Open data folder**). That erases all saved customers, scans and incidents.
 
 ## Settings
 **File > Settings** opens `config.json`. Fill in what you want, save, then **File > Restart**:
@@ -49,7 +58,7 @@ Deleting `secret.key` signs you out and makes saved SIEM tokens unreadable.
 - Scans and "test connection" refuse localhost, private IP ranges and cloud-metadata addresses.
 - SIEM tokens are encrypted (AES-256-GCM) before they are saved.
 - Scanning third-party systems without permission can be illegal. Only scan what you own or are authorised to test.
-- No email verification or password reset yet (it would need an email service).
+- No email verification (it would need an email service). Anyone who has your recovery code can reset your password, so keep it private.
 - The threat feed and SIEM alerts are simulated sample data, and are labelled as such in the app.
 
 ## Build it yourself
