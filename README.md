@@ -22,6 +22,13 @@ certificate file as base64 text) and `CSC_KEY_PASSWORD`; the workflow then signs
 macOS also needs notarization to be fully warning-free (extra Apple credentials in the workflow).
 The app itself triggers no firewall prompt, because its server listens on this computer only.
 
+## Android app (phone companion)
+The Android app is a small window onto your desktop SOC Sentinel; your data and scans stay on the computer.
+1. On GitHub open **Actions > Build Android app > Run workflow**, download `soc-sentinel-android`, unzip, and install `soc-sentinel.apk` on the phone (allow "install unknown apps" when asked).
+2. On the computer, tick **File > Phone access (Android app)** (the app restarts), then **File > Show phone address...**.
+3. Phone on the same Wi-Fi: type that address (like `http://192.168.1.20:47800`) into the Android app and sign in.
+The computer must be on with SOC Sentinel running. Phone access is plain HTTP on your local network only, so use it on a network you trust; on Windows choose **Private networks** in the firewall prompt. Turn it off in the same menu. iOS is not built yet (it needs a paid Apple developer account).
+
 ## First run
 Open the app and create your account on the sign-up screen. The account lives only on this computer.
 You are then shown a **recovery code** (like `7N01-JMH1-BM7Z-JTXS-1JQT`). Save it: it is shown once.

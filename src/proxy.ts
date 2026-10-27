@@ -23,17 +23,31 @@ function sameOrigin(req: NextRequest): boolean {
   return host === req.headers.get("host") || host === req.headers.get("x-forwarded-host");
 }
 
+/**
+ * Which Host header values the desktop server answers to.
+ * Always: 127.0.0.1 on our port. With phone access on: also a plain private-network IP address (10.x, 172.16-31.x,
+ * 192.168.x) on our port. Host names are never accepted, so a website cannot reach this server by pointing its own
+ * name at it ("DNS rebinding").
+ */
+function isAllowedHost(host: string | null): boolean {
+  const port = process.env.PORT;
+  if (!host || !port) return false;
+  if (host === `127.0.0.1:${port}`) return true;
+  if (process.env.SOC_ALLOW_LAN !== "1") return false;
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):(\d{1,5})$/.exec(host);
+  if (!m || m[5] !== port) return false;
+  const [a, b, c, d] = m.slice(1, 5).map(Number);
+  if ([a, b, c, d].some((n) => n > 255)) return false;
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
 export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const isApi = pathname.startsWith("/api/");
 
-  // Desktop app: only answer requests addressed to the local server itself. This blocks "DNS rebinding",
-  // where a website tricks the browser into talking to a local port under the attacker's own hostname.
-  if (process.env.SOC_DESKTOP === "1") {
-    const host = req.headers.get("host");
-    if (host !== `127.0.0.1:${process.env.PORT}`) {
-      return new NextResponse("Forbidden", { status: 403 });
-    }
+  // Desktop app: only answer requests addressed to this server by IP address (see isAllowedHost).
+  if (process.env.SOC_DESKTOP === "1" && !isAllowedHost(req.headers.get("host"))) {
+    return new NextResponse("Forbidden", { status: 403 });
   }
 
   // Block cross-site form posts / fetches that try to ride on someone's cookie.
