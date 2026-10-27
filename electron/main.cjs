@@ -137,9 +137,7 @@ async function startServer() {
   fs.mkdirSync(dataDir(), { recursive: true });
   logStream = fs.createWriteStream(logPath(), { flags: "w" });
 
-  // Start from the user's environment but never let a stray DATABASE_URL point the app at a remote database.
   const env = { ...process.env };
-  delete env.DATABASE_URL;
   Object.assign(env, readConfig(), {
     ELECTRON_RUN_AS_NODE: "1", // run the server with Electron's built-in Node.js; no separate Node install needed
     NODE_ENV: "production",

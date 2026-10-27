@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { CircleUserRound, LogOut } from "lucide-react";
 
@@ -14,10 +15,10 @@ export default function UserMenu({ name, email }: { name: string; email: string 
 
   return (
     <div className="flex items-center gap-3">
-      <div className="flex items-center gap-2" title={email}>
+      <Link href="/dashboard/account" className="flex items-center gap-2 hover:text-white" title={`${email} - account settings`}>
         <CircleUserRound className="h-6 w-6 text-slate-400" />
         <span className="hidden max-w-[10rem] truncate text-sm text-slate-300 sm:inline">{name}</span>
-      </div>
+      </Link>
       <button
         type="button"
         onClick={signOut}

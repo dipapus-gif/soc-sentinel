@@ -1,9 +1,8 @@
-// Creates every table on the embedded (desktop) database the first time the app runs.
+// Creates every table in the app's local database the first time it runs.
 // Safe to run on every start: all statements use IF NOT EXISTS.
 //
 // KEEP IN SYNC with src/db/schema.ts. When you add a table or column there, add it here too
 // (use `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` for columns so existing installs upgrade).
-// Hosted (Postgres) installs do not use this file; they use `npm run db:push` or the SQL in /db.
 
 export const BOOTSTRAP_SQL = `
 CREATE TABLE IF NOT EXISTS users (
@@ -11,8 +10,11 @@ CREATE TABLE IF NOT EXISTS users (
   email         text NOT NULL UNIQUE,
   name          text NOT NULL,
   password_hash text NOT NULL,
+  recovery_hash text NOT NULL DEFAULT '',
   created_at    timestamp NOT NULL DEFAULT now()
 );
+-- accounts created by an earlier version of the app
+ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_hash text NOT NULL DEFAULT '';
 
 CREATE TABLE IF NOT EXISTS rate_limits (
   key          text PRIMARY KEY,

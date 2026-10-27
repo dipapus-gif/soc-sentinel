@@ -8,7 +8,7 @@ import { SESSION_COOKIE, verifySession } from "@/lib/session";
 // (Each API route and page also checks the user and filters data by owner, so
 // this gate is one layer of protection, not the only one.)
 
-const OPEN_API = new Set(["/api/health", "/api/auth/login", "/api/auth/signup", "/api/auth/logout"]);
+const OPEN_API = new Set(["/api/health", "/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/auth/reset"]);
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 function sameOrigin(req: NextRequest): boolean {

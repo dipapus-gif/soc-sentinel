@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { clientIp, startSession } from "@/lib/auth";
 import { hashPassword, PASSWORD_MAX, PASSWORD_MIN } from "@/lib/password";
+import { generateRecoveryCode, hashRecoveryCode } from "@/lib/recovery";
 import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { getAuthSecret } from "@/lib/session";
 
@@ -41,10 +42,11 @@ export async function POST(req: Request) {
     return Response.json({ error: "An account with this email already exists. Try signing in." }, { status: 409 });
   }
 
-  const passwordHash = await hashPassword(password);
+  const recoveryCode = generateRecoveryCode();
+  const [passwordHash, recoveryHash] = await Promise.all([hashPassword(password), hashRecoveryCode(recoveryCode)]);
   const [created] = await db
     .insert(users)
-    .values({ name, email, passwordHash })
+    .values({ name, email, passwordHash, recoveryHash })
     .onConflictDoNothing()
     .returning({ id: users.id, email: users.email, name: users.name });
   if (!created) {
@@ -52,5 +54,6 @@ export async function POST(req: Request) {
   }
 
   await startSession(created);
-  return Response.json({ ok: true }, { status: 201 });
+  // Shown to the person once; only a hash is stored.
+  return Response.json({ ok: true, recoveryCode }, { status: 201 });
 }
