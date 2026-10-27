@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 
-// Fixed-window rate limiter stored in Postgres, so it works across serverless
-// instances. One row per key (for example "login:1.2.3.4" or "scan:42").
+// Fixed-window rate limiter stored in the local database.
+// One row per key (for example "login:1.2.3.4" or "scan:42").
 
 export type RateLimitResult = { ok: boolean; retryAfterSeconds: number };
 

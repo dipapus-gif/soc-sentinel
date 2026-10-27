@@ -42,7 +42,7 @@ export async function POST(req: Request) {
   if (!target) return Response.json({ error: "Target is required" }, { status: 400 });
   if (scanType === "virustotal" && !vtConfigured()) {
     return Response.json(
-      { error: "VirusTotal is not configured on this server. Add the VT_API_KEY environment variable in Netlify and redeploy." },
+      { error: "VirusTotal is not set up yet. Open File > Settings, paste your VirusTotal key as VT_API_KEY, save, then File > Restart." },
       { status: 400 }
     );
   }

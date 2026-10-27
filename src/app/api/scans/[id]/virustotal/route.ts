@@ -21,7 +21,7 @@ export async function POST(req: Request, { params }: Params) {
   const user = await getSessionUser();
   if (!user) return unauthorized();
   if (!vtConfigured()) {
-    return Response.json({ error: "VirusTotal is not configured. Add VT_API_KEY in Netlify." }, { status: 400 });
+    return Response.json({ error: "VirusTotal is not set up yet. Open File > Settings, paste your VirusTotal key as VT_API_KEY, save, then File > Restart." }, { status: 400 });
   }
   const { id } = await params;
   const body = await req.json().catch(() => ({}));

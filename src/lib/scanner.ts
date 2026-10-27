@@ -290,7 +290,7 @@ export async function checkWebSecurity(targetUrl: string): Promise<WebCheckResul
     const botChallenge = looksLikeBotChallenge(mainHead);
 
     // TLS inspection and sensitive-path checks run in parallel to keep the whole
-    // scan inside serverless time limits (Netlify's default is ~10 seconds).
+    // scan reasonably quick.
     const exposedPaths: { path: string; status: number; risk: "info" | "high" }[] = [];
     const tlsPromise: Promise<TlsInfo | null> =
       url.protocol === "https:" ? getTlsInfo(url.hostname, 443, 3000) : Promise.resolve(null);

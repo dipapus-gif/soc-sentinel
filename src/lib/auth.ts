@@ -53,13 +53,12 @@ export async function endSession() {
   });
 }
 
-/** Best-effort client IP (Netlify sets x-nf-client-connection-ip). */
-export function clientIp(req: Request): string {
-  return (
-    req.headers.get("x-nf-client-connection-ip") ||
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "unknown"
-  );
+/**
+ * Key used to rate limit sign-in attempts. The app only talks to this computer, so there is a single source;
+ * request headers such as X-Forwarded-For are deliberately NOT trusted (anyone could fake them to dodge the limit).
+ */
+export function clientIp(_req: Request): string {
+  return "local";
 }
 
 /** Only allow redirects back into this site, never to another origin. */

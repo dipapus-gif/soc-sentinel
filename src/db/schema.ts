@@ -19,6 +19,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(), // stored lower-cased
   name: text("name").notNull(),
   passwordHash: text("password_hash").notNull(), // scrypt hash, never the password
+  recoveryHash: text("recovery_hash").notNull().default(""), // scrypt hash of the one-time recovery code ("" = none yet)
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
