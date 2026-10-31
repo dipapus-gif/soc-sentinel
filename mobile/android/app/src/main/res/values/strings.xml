@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SOC Sentinel</string>
+    <string name="title_activity_main">SOC Sentinel</string>
+    <string name="package_name">com.socsentinel.mobile</string>
+    <string name="custom_url_scheme">com.socsentinel.mobile</string>
+</resources>

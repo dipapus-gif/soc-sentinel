@@ -9,10 +9,12 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
 const net = require("node:net");
+const os = require("node:os");
 const path = require("node:path");
 
 const HOST = "127.0.0.1";
 const START_TIMEOUT_MS = 90_000;
+const PHONE_PORT = 47800; // fixed, so the phone app keeps working between restarts
 
 let serverProcess = null;
 let mainWindow = null;
@@ -61,6 +63,39 @@ function readConfig() {
   }
 }
 
+// Switches the person can flip from the menu (kept apart from config.json, which they edit by hand).
+function settingsPath() {
+  return path.join(app.getPath("userData"), "settings.json");
+}
+
+function readSettings() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(settingsPath(), "utf8"));
+    return { allowPhones: parsed.allowPhones === true };
+  } catch {
+    return { allowPhones: false };
+  }
+}
+
+function writeSettings(settings) {
+  fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
+  fs.writeFileSync(settingsPath(), JSON.stringify(settings, null, 2));
+}
+
+/** This computer's private-network addresses (what a phone on the same Wi-Fi would type). */
+function lanAddresses() {
+  const out = [];
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const nic of list || []) {
+      if (nic.family !== "IPv4" || nic.internal) continue;
+      const [a, b] = nic.address.split(".").map(Number);
+      const isPrivate = a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+      if (isPrivate) out.push(nic.address);
+    }
+  }
+  return out;
+}
+
 /** A random signing key, created once per install. It signs sign-in cookies and encrypts SIEM tokens. */
 function loadOrCreateAuthSecret() {
   const file = path.join(app.getPath("userData"), "secret.key");
@@ -85,11 +120,15 @@ function serverDir() {
     : path.join(__dirname, "..", ".next", "standalone");
 }
 
-function freePort() {
+function freePort(preferred = 0) {
   return new Promise((resolve, reject) => {
     const probe = net.createServer();
-    probe.once("error", reject);
-    probe.listen(0, HOST, () => {
+    probe.once("error", (err) => {
+      // The preferred port is taken: fall back to any free one.
+      if (preferred) freePort(0).then(resolve, reject);
+      else reject(err);
+    });
+    probe.listen(preferred, HOST, () => {
       const { port } = probe.address();
       probe.close(() => resolve(port));
     });
@@ -133,7 +172,8 @@ async function startServer() {
     );
   }
 
-  serverPort = await freePort();
+  const phones = readSettings().allowPhones;
+  serverPort = await freePort(phones ? PHONE_PORT : 0);
   fs.mkdirSync(dataDir(), { recursive: true });
   logStream = fs.createWriteStream(logPath(), { flags: "w" });
 
@@ -144,7 +184,9 @@ async function startServer() {
     SOC_DESKTOP: "1",
     SOC_DATA_DIR: dataDir(),
     AUTH_SECRET: loadOrCreateAuthSecret(),
-    HOSTNAME: HOST, // listen on this computer only
+    // Listen on this computer only, unless the person turned on phone access (then on the local network too).
+    HOSTNAME: phones ? "0.0.0.0" : HOST,
+    SOC_ALLOW_LAN: phones ? "1" : "0",
     PORT: String(serverPort),
     NEXT_TELEMETRY_DISABLED: "1",
   });
@@ -232,6 +274,39 @@ function createWindow() {
   });
 }
 
+function showPhoneAddress() {
+  const addresses = lanAddresses();
+  const detail = addresses.length
+    ? `In the SOC Sentinel Android app, enter:\n\n${addresses.map((a) => `http://${a}:${serverPort}`).join("\n")}\n\nYour phone must be on the same Wi-Fi as this computer, and this app must be running.`
+    : "No local network address was found. Connect this computer to Wi-Fi or a network, then try again.";
+  dialog.showMessageBox({ type: "info", title: "Phone address", message: "Connect your phone", detail, buttons: ["OK"] });
+}
+
+async function togglePhoneAccess(item) {
+  const turningOn = item.checked;
+  if (turningOn) {
+    const { response } = await dialog.showMessageBox({
+      type: "warning",
+      title: "Turn on phone access?",
+      message: "Let the SOC Sentinel Android app on your Wi-Fi connect to this computer?",
+      detail:
+        "Other devices on the same network will be able to reach the sign-in screen. They still need your password, " +
+        "but the connection is not encrypted, so only use this on a network you trust, never on public Wi-Fi.\n\n" +
+        "Windows may ask to allow network access: choose Private networks only.\n\nThe app will restart.",
+      buttons: ["Turn on", "Cancel"],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    if (response !== 0) {
+      item.checked = false;
+      return;
+    }
+  }
+  writeSettings({ ...readSettings(), allowPhones: turningOn });
+  app.relaunch();
+  app.quit();
+}
+
 function buildMenu() {
   const isMac = process.platform === "darwin";
   const template = [
@@ -242,6 +317,17 @@ function buildMenu() {
         {
           label: "Settings (VirusTotal key, AI co-pilot)…",
           click: () => shell.openPath(ensureConfigFile()),
+        },
+        {
+          label: "Phone access (Android app)",
+          type: "checkbox",
+          checked: readSettings().allowPhones,
+          click: (item) => togglePhoneAccess(item),
+        },
+        {
+          label: "Show phone address…",
+          enabled: readSettings().allowPhones,
+          click: () => showPhoneAddress(),
         },
         {
           label: "Open data folder",

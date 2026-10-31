@@ -1,0 +1,20 @@
+{
+  "name": "soc-sentinel-mobile",
+  "productName": "SOC Sentinel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Android companion app for SOC Sentinel: opens your desktop SOC Sentinel over your Wi-Fi.",
+  "scripts": {
+    "icons": "node scripts/make-icons.cjs",
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/ios": "^7.6.9"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0",
+    "sharp": "^0.34.0"
+  }
+}

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0f1c" />
+  <title>SOC Sentinel</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #060a14; color: #e2e8f0; display: flex; align-items: center; justify-content: center;
+           font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 20px; }
+    .wrap { width: 100%; max-width: 380px; }
+    .brand { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 22px; }
+    .brand img { width: 44px; height: 44px; border-radius: 12px; }
+    .brand span { font-weight: 700; letter-spacing: .08em; color: #fff; font-size: 18px; }
+    form { background: #0a0f1c; border: 1px solid rgba(255,255,255,.1); border-radius: 16px; padding: 22px; }
+    h1 { margin: 0 0 4px; font-size: 20px; color: #fff; }
+    p { margin: 0 0 14px; color: #94a3b8; font-size: 13px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: #94a3b8; margin-bottom: 6px; }
+    input { width: 100%; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); border-radius: 10px; color: #fff;
+            padding: 12px; font-size: 16px; outline: none; }
+    input:focus { border-color: rgba(52,211,153,.6); }
+    button { width: 100%; margin-top: 14px; background: #10b981; color: #021; font-weight: 700; font-size: 15px; border: 0;
+             border-radius: 10px; padding: 13px; }
+    button:disabled { opacity: .6; }
+    .msg { margin-top: 12px; font-size: 13px; border-radius: 10px; padding: 10px 12px; display: none; }
+    .msg.err { display: block; background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.3); color: #fca5a5; }
+    .msg.ok { display: block; background: rgba(16,185,129,.1); border: 1px solid rgba(16,185,129,.3); color: #6ee7b7; }
+    .help { margin-top: 16px; font-size: 12px; color: #64748b; line-height: 1.6; }
+    .help b { color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand"><img src="logo.png" alt="" /><span>SOC SENTINEL</span></div>
+    <form id="form" autocomplete="off">
+      <h1>Connect to your computer</h1>
+      <p>Enter the address shown by SOC Sentinel on your computer.</p>
+      <label for="addr">Computer address</label>
+      <input id="addr" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="192.168.1.20:47800" />
+      <button id="go" type="submit">Connect</button>
+      <div id="msg" class="msg" role="status"></div>
+    </form>
+    <div class="help">
+      <b>On your computer:</b> open SOC Sentinel, choose <b>File &gt; Phone access (Android app)</b> to turn it on, then
+      <b>File &gt; Show phone address</b>. Your phone must be on the same Wi-Fi.
+    </div>
+  </div>
+
+<script>
+  var KEY = "soc.address";
+  var addr = document.getElementById("addr");
+  var msg = document.getElementById("msg");
+  var go = document.getElementById("go");
+
+  function say(text, kind) { msg.textContent = text; msg.className = "msg " + (kind || "err"); }
+  function load() { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
+  function save(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
+
+  // Accepts "192.168.1.20", "192.168.1.20:47800" or "http://192.168.1.20:47800". Only private-network IP
+  // addresses are allowed (the desktop app refuses anything else too).
+  function normalize(input) {
+    var s = String(input || "").trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
+    var m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?::(\d{1,5}))?$/.exec(s);
+    if (!m) return null;
+    var o = [m[1], m[2], m[3], m[4]].map(Number);
+    if (o.some(function (n) { return n > 255; })) return null;
+    var priv = o[0] === 10 || (o[0] === 172 && o[1] >= 16 && o[1] <= 31) || (o[0] === 192 && o[1] === 168);
+    if (!priv) return null;
+    var port = m[5] ? Number(m[5]) : 47800;
+    if (port < 1 || port > 65535) return null;
+    return "http://" + o.join(".") + ":" + port;
+  }
+
+  function withTimeout(promise, ms) {
+    return new Promise(function (resolve, reject) {
+      var t = setTimeout(function () { reject(new Error("timeout")); }, ms);
+      promise.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
+    });
+  }
+
+  async function reachable(base) {
+    try {
+      var res = await withTimeout(fetch(base + "/api/health"), 5000);
+      if (res.status === 403) return "forbidden";
+      return res.ok ? "ok" : "bad";
+    } catch (e) {
+      // Some WebViews block reading a cross-site reply; a no-cors request still tells us if the computer answered.
+      try {
+        await withTimeout(fetch(base + "/api/health", { mode: "no-cors" }), 5000);
+        return "ok";
+      } catch (e2) { return "down"; }
+    }
+  }
+
+  async function connect(raw, auto) {
+    var base = normalize(raw);
+    if (!base) { say("That does not look like a home or office network address, for example 192.168.1.20:47800.", "err"); return; }
+    go.disabled = true; say("Connecting…", "ok");
+    var state = await reachable(base);
+    go.disabled = false;
+    if (state === "ok") {
+      save(base.replace(/^http:\/\//, ""));
+      say("Connected.", "ok");
+      window.location.assign(base + "/dashboard");
+    } else if (state === "forbidden") {
+      say("The computer answered but refused the connection. Turn on File > Phone access in SOC Sentinel on your computer.", "err");
+    } else if (auto) {
+      say("Could not reach " + base.replace("http://", "") + ". Is SOC Sentinel running on your computer, with Phone access on and the same Wi-Fi?", "err");
+    } else {
+      say("Could not reach that address. Check that SOC Sentinel is running with Phone access turned on, and that this phone is on the same Wi-Fi.", "err");
+    }
+  }
+
+  document.getElementById("form").addEventListener("submit", function (e) { e.preventDefault(); connect(addr.value, false); });
+
+  var saved = load();
+  if (saved) { addr.value = saved; connect(saved, true); }
+</script>
+</body>
+</html>
