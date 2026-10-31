@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   ...(process.env.SOC_DESKTOP_BUILD === "1" ? { output: "standalone" as const } : {}),
   // PGlite loads its own WebAssembly files at runtime, so keep it out of the bundle.
   serverExternalPackages: ["@electric-sql/pglite"],
+  // No next/image optimizer in the desktop app, so the ~33 MB sharp image libraries are not needed.
+  images: { unoptimized: true },
   async headers() {
     return [
       {

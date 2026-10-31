@@ -17,6 +17,9 @@ extraResources:
   - from: .next/standalone/node_modules
     to: server/node_modules
 asar: true
+compression: maximum        # smallest installers (slower to build)
+electronLanguages:          # drop the ~40 unused Chromium language packs
+  - en-US
 win:
   target:
     - nsis
