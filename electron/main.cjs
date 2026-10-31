@@ -283,6 +283,8 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(async () => {
+    // Windows needs this id to show system notifications (and to group them under the app's name).
+    app.setAppUserModelId("com.socsentinel.desktop");
     buildMenu();
     try {
       ensureConfigFile();

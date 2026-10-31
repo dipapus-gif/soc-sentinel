@@ -8,7 +8,9 @@ import MobileNav from "@/components/dashboard/MobileNav";
 import CopilotWidget from "@/components/dashboard/CopilotWidget";
 import UserMenu from "@/components/dashboard/UserMenu";
 import { requireUser } from "@/lib/auth";
-import { Bell, KeyRound } from "lucide-react";
+import { KeyRound } from "lucide-react";
+import NotificationBell from "@/components/dashboard/NotificationBell";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +31,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
               Local mode: data stays on this computer
             </span>
-            <Bell className="h-4.5 w-4.5 text-slate-400" />
+            <ThemeToggle />
+            <NotificationBell />
             <UserMenu name={user.name} email={user.email} />
           </div>
         </header>
