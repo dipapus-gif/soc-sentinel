@@ -53,4 +53,19 @@ if (!copyDir(pglite, path.join(standalone, "node_modules", "@electric-sql", "pgl
   fail("@electric-sql/pglite is not installed. Run npm install first.");
 }
 
+// Trim files the app never loads at runtime, to keep the installers small.
+console.log("[desktop build] trimming unused files...");
+for (const dir of ["@img", "sharp"]) {
+  fs.rmSync(path.join(standalone, "node_modules", dir), { recursive: true, force: true });
+}
+(function prune(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) prune(full);
+    else if (/\.(map|md|d\.ts|d\.cts|d\.mts)$/i.test(entry.name) && !/^LICENSE/i.test(entry.name)) {
+      fs.rmSync(full, { force: true });
+    }
+  }
+})(standalone);
+
 console.log("[desktop build] done. Start it with: npm run desktop:start");
