@@ -3,10 +3,12 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { clientIp, startSession } from "@/lib/auth";
+import { appOrigin, isEmailConfigured, sendEmail, verifyEmailContent } from "@/lib/email";
 import { hashPassword, PASSWORD_MAX, PASSWORD_MIN } from "@/lib/password";
 import { generateRecoveryCode, hashRecoveryCode } from "@/lib/recovery";
 import { rateLimit, tooManyRequests } from "@/lib/ratelimit";
 import { getAuthSecret } from "@/lib/session";
+import { createAuthToken } from "@/lib/tokens";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -54,6 +56,16 @@ export async function POST(req: Request) {
   }
 
   await startSession(created);
+
+  // Best-effort: a verification e-mail only goes out when RESEND_API_KEY is configured (see src/lib/email.ts).
+  // Its success or failure never blocks sign-up — the recovery code above always works regardless.
+  let verificationEmailSent = false;
+  if (isEmailConfigured()) {
+    const token = await createAuthToken(created.id, "verify_email");
+    const link = `${appOrigin(req)}/api/auth/verify-email?token=${encodeURIComponent(token)}`;
+    verificationEmailSent = await sendEmail({ to: created.email, ...verifyEmailContent(link) });
+  }
+
   // Shown to the person once; only a hash is stored.
-  return Response.json({ ok: true, recoveryCode }, { status: 201 });
+  return Response.json({ ok: true, recoveryCode, emailConfigured: isEmailConfigured(), verificationEmailSent }, { status: 201 });
 }

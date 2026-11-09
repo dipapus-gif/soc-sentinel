@@ -6,15 +6,27 @@
 
 export const BOOTSTRAP_SQL = `
 CREATE TABLE IF NOT EXISTS users (
-  id            serial PRIMARY KEY,
-  email         text NOT NULL UNIQUE,
-  name          text NOT NULL,
-  password_hash text NOT NULL,
-  recovery_hash text NOT NULL DEFAULT '',
-  created_at    timestamp NOT NULL DEFAULT now()
+  id             serial PRIMARY KEY,
+  email          text NOT NULL UNIQUE,
+  name           text NOT NULL,
+  password_hash  text NOT NULL,
+  recovery_hash  text NOT NULL DEFAULT '',
+  email_verified boolean NOT NULL DEFAULT false,
+  created_at     timestamp NOT NULL DEFAULT now()
 );
 -- accounts created by an earlier version of the app
 ALTER TABLE users ADD COLUMN IF NOT EXISTS recovery_hash text NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified boolean NOT NULL DEFAULT false;
+
+CREATE TABLE IF NOT EXISTS auth_tokens (
+  id          serial PRIMARY KEY,
+  user_id     integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  purpose     text NOT NULL,
+  token_hash  text NOT NULL UNIQUE,
+  expires_at  timestamptz NOT NULL,
+  created_at  timestamp NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS auth_tokens_user_idx ON auth_tokens(user_id);
 
 CREATE TABLE IF NOT EXISTS rate_limits (
   key          text PRIMARY KEY,

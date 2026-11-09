@@ -20,10 +20,33 @@ export const users = pgTable("users", {
   name: text("name").notNull(),
   passwordHash: text("password_hash").notNull(), // scrypt hash, never the password
   recoveryHash: text("recovery_hash").notNull().default(""), // scrypt hash of the one-time recovery code ("" = none yet)
+  emailVerified: boolean("email_verified").notNull().default(false), // only meaningful when email sending is configured
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 export type User = typeof users.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// One-time tokens e-mailed to a user: a link to confirm their address, or to reset
+// a forgotten password. Only the SHA-256 hash of the token is stored (same idea as a
+// password hash); the raw token lives only in the e-mail link and is deleted on use.
+// ---------------------------------------------------------------------------
+export const authTokens = pgTable(
+  "auth_tokens",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    purpose: text("purpose").notNull(), // 'verify_email' | 'reset_password'
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("auth_tokens_user_idx").on(t.userId)]
+);
+
+export type AuthToken = typeof authTokens.$inferSelect;
 
 // Fixed-window counters used to rate limit sign-in, sign-up, scans and the co-pilot.
 export const rateLimits = pgTable("rate_limits", {

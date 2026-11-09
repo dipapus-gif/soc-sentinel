@@ -19,7 +19,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const [account] = await db.select({ recoveryHash: users.recoveryHash }).from(users).where(eq(users.id, user.id));
   const needsRecoveryCode = Boolean(account) && !account.recoveryHash;
   return (
-    <div className="flex min-h-screen bg-[#060a14] text-slate-200">
+    <div className="flex min-h-screen bg-[#060a14]/90 text-slate-200">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between gap-4 border-b border-white/10 bg-[#0a0f1c]/80 px-4 py-3 backdrop-blur sm:px-6">

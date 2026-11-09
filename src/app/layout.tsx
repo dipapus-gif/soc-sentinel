@@ -15,7 +15,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="bg-[#060a14] text-slate-100 antialiased">{children}</body>
+      <body className="app-bg text-slate-100 antialiased">{children}</body>
     </html>
   );
 }

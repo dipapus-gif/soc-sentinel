@@ -8,7 +8,21 @@ import { SESSION_COOKIE, verifySession } from "@/lib/session";
 // (Each API route and page also checks the user and filters data by owner, so
 // this gate is one layer of protection, not the only one.)
 
-const OPEN_API = new Set(["/api/health", "/api/auth/login", "/api/auth/signup", "/api/auth/logout", "/api/auth/reset"]);
+// /api/auth/verify-email and /api/auth/reset-with-token are open too: each is a one-time, e-mailed
+// link whose token (not a session cookie) proves who clicked it, and it may be opened on a different
+// device or after the session on this one has expired — the same reason /api/auth/reset needs no
+// session. /api/auth/forgot-password (which sends that reset link) is necessarily open as well: it is
+// how someone who is signed out, and may have forgotten their password, starts that flow.
+const OPEN_API = new Set([
+  "/api/health",
+  "/api/auth/login",
+  "/api/auth/signup",
+  "/api/auth/logout",
+  "/api/auth/reset",
+  "/api/auth/verify-email",
+  "/api/auth/forgot-password",
+  "/api/auth/reset-with-token",
+]);
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 function sameOrigin(req: NextRequest): boolean {
