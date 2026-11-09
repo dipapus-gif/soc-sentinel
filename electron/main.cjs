@@ -35,10 +35,12 @@ function configPath() {
 
 const CONFIG_TEMPLATE = {
   _help:
-    "Optional settings. Save this file and restart SOC Sentinel. VT_API_KEY = free key from virustotal.com (profile > API key). OPENAI_API_KEY enables the full AI co-pilot.",
+    "Optional settings. Save this file and restart SOC Sentinel. VT_API_KEY = free key from virustotal.com (profile > API key). OPENAI_API_KEY enables the full AI co-pilot. RESEND_API_KEY = free key from resend.com; enables the 'confirm your e-mail' message sent at sign-up (sign-in and the recovery-code password reset work either way). EMAIL_FROM optionally overrides the From address (needs a domain verified with Resend).",
   VT_API_KEY: "",
   OPENAI_API_KEY: "",
   OPENAI_MODEL: "",
+  RESEND_API_KEY: "",
+  EMAIL_FROM: "",
 };
 
 function ensureConfigFile() {
@@ -54,7 +56,7 @@ function readConfig() {
   try {
     const parsed = JSON.parse(fs.readFileSync(configPath(), "utf8"));
     const out = {};
-    for (const key of ["VT_API_KEY", "OPENAI_API_KEY", "OPENAI_MODEL"]) {
+    for (const key of ["VT_API_KEY", "OPENAI_API_KEY", "OPENAI_MODEL", "RESEND_API_KEY", "EMAIL_FROM"]) {
       if (typeof parsed[key] === "string" && parsed[key].trim()) out[key] = parsed[key].trim();
     }
     return out;
@@ -315,7 +317,7 @@ function buildMenu() {
       label: "File",
       submenu: [
         {
-          label: "Settings (VirusTotal key, AI co-pilot)…",
+          label: "Settings (VirusTotal key, AI co-pilot, e-mail)…",
           click: () => shell.openPath(ensureConfigFile()),
         },
         {

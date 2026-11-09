@@ -12,6 +12,27 @@
   }
 }
 
+/* ---------------------------------------------------------------------------
+   App background. The same image is used everywhere the app is shown: the desktop
+   window and the dev-mode website (http://127.0.0.1:3000) run the exact same pages.
+   Dimmed with a dark scrim so it reads as a backdrop, not something fighting the UI
+   on top of it, and kept fixed so it does not scroll with the page.
+   ------------------------------------------------------------------------- */
+body.app-bg {
+  background-color: #060a14;
+  background-image: linear-gradient(rgba(6, 10, 20, 0.86), rgba(6, 10, 20, 0.93)), url("/backgrounds/hero-bg.jpg");
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+html[data-theme="light"] body.app-bg {
+  /* Light mode is a bright, flat UI by design (see the overrides below); a dark photo behind it would
+     fight every white panel, so light mode keeps the plain light colour instead of the image. */
+  background-image: none;
+  background-color: #f1f5f9;
+}
+
 
 /* ---------------------------------------------------------------------------
    Light theme. The app is written for a dark background with Tailwind's slate/white tones, so light mode

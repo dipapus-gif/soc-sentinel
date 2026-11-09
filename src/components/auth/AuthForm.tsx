@@ -27,6 +27,7 @@ export default function AuthForm({ mode, next }: { mode: Mode; next: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
+  const [verificationEmailSent, setVerificationEmailSent] = useState(false);
   const [saved, setSaved] = useState(false);
   const isSignup = mode === "signup";
 
@@ -49,6 +50,7 @@ export default function AuthForm({ mode, next }: { mode: Mode; next: string }) {
       if (isSignup && typeof data.recoveryCode === "string") {
         // The account exists and is signed in; show the recovery code before going on.
         setRecoveryCode(data.recoveryCode);
+        setVerificationEmailSent(Boolean(data.verificationEmailSent));
         setBusy(false);
         return;
       }
@@ -62,7 +64,7 @@ export default function AuthForm({ mode, next }: { mode: Mode; next: string }) {
 
   if (recoveryCode) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#060a14] px-4 text-slate-200">
+      <div className="flex min-h-screen items-center justify-center bg-[#060a14]/90 px-4 text-slate-200">
         <div className="w-full max-w-sm">
           <AuthBrand />
           <div className="space-y-4 rounded-2xl border border-white/10 bg-[#0a0f1c] p-6">
@@ -71,6 +73,12 @@ export default function AuthForm({ mode, next }: { mode: Mode; next: string }) {
               <p className="mt-1 text-xs text-slate-500">One more step: save your recovery code.</p>
             </div>
             <RecoveryCodeBox code={recoveryCode} email={email} />
+            {verificationEmailSent && (
+              <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+                We sent a confirmation link to {email}. Click it any time to verify this address — you can use
+                SOC Sentinel either way.
+              </p>
+            )}
             <label className="flex items-start gap-2 text-xs text-slate-300">
               <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} className="mt-0.5" />
               I have saved my recovery code.
@@ -90,7 +98,7 @@ export default function AuthForm({ mode, next }: { mode: Mode; next: string }) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#060a14] px-4 text-slate-200">
+    <div className="flex min-h-screen items-center justify-center bg-[#060a14]/90 px-4 text-slate-200">
       <div className="w-full max-w-sm">
         <AuthBrand />
         <form onSubmit={submit} className="space-y-4 rounded-2xl border border-white/10 bg-[#0a0f1c] p-6">
