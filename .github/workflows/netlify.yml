@@ -1,0 +1,36 @@
+name: Deploy to Netlify
+
+# Runs on every push to main, and can also be run by hand from the Actions tab.
+#
+# One-time setup (repo Settings > Secrets and variables > Actions):
+#   NETLIFY_AUTH_TOKEN  - a personal access token from https://app.netlify.com/user/applications
+#   NETLIFY_SITE_ID     - ece1a41d-1fcf-4779-b536-d54d2582ed6a (socsentinelpca)
+#
+# Until both secrets are set, this workflow fails at the "Deploy" step with a clear
+# auth error - everything else (install/build) still runs so you can tell the two
+# apart.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Deploy to Netlify
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          if [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then
+            echo "::error::Set the NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID repository secrets first (see comments at the top of this workflow file)."
+            exit 1
+          fi
+          npx -y netlify-cli@17 deploy --build --prod
